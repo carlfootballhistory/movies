@@ -83,7 +83,8 @@ for r in rows("Deceased Actors", 1):
         hdr = True; continue
     if hdr and r[0] and r[15] and str(r[15]).startswith("P"):
         text = " ".join(str(x) for x in r[9:15] if x)
-        dead[r[15]] = {"died": d(r[1]), "age": num(r[2]), "born": find_born(text), "src": r[9]}
+        born = d(r[17]) if len(r) > 17 else None
+        dead[r[15]] = {"died": d(r[1]), "age": num(r[2]), "born": born or find_born(text), "src": r[9]}
 
 # Deceased directors (match by name to people credited as director)
 dir_ids_by_name = {}
@@ -98,10 +99,11 @@ for r in rows("Deceased Directors", 1):
     if hdr and r[0]:
         name = clean(r[0]).lower()
         text = " ".join(str(x) for x in r[9:12] if x)
+        dborn = d(r[13]) if len(r) > 13 else None
         for pid in dir_ids_by_name.get(name, []):
             info = dead.get(pid, {})
             dead[pid] = {"died": info.get("died") or d(r[1]), "age": info.get("age") or num(r[2]),
-                         "born": info.get("born") or find_born(text), "src": info.get("src") or r[11]}
+                         "born": info.get("born") or dborn or find_born(text), "src": info.get("src") or r[11]}
 # Causes of death from the Deceased Actor Analysis lists (100+ and 30-and-below)
 name_to_pid = {}
 for pid in dead:
