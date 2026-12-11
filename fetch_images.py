@@ -36,20 +36,54 @@ def norm(s):
 def find_movie(title, year):
     tries = [dict(query=title, primary_release_year=year), dict(query=title, year=year),
              dict(query=title, primary_release_year=(year or 0) - 1), dict(query=title, primary_release_year=(year or 0) + 1), dict(query=title)]
+    def near(m):
+        ry = (m.get("release_date") or "")[:4]
+        return ry.isdigit() and year and abs(int(ry) - int(year)) <= 2
+    def exact(m):
+        return norm(m.get("title")) == norm(title) or norm(m.get("original_title")) == norm(title)
+    results = []
+    # Pass 1: exact title match within 2 years, from any search; most-voted wins
     for p in tries:
         res = get("/search/movie", **p)
-        if res and res.get("results"):
-            def near(m):
-                ry = (m.get("release_date") or "")[:4]
-                return ry.isdigit() and year and abs(int(ry) - int(year)) <= 2
-            exact = [m for m in res["results"] if norm(m.get("title")) == norm(title) or norm(m.get("original_title")) == norm(title)]
-            ranked = sorted(exact or res["results"], key=lambda m: (not near(m), not m.get("poster_path")))
+        rs = (res or {}).get("results") or []
+        results.append((p, rs))
+    seen = {m["id"]: m for p, rs in results for m in rs if exact(m) and near(m)}
+    if seen:
+        return sorted(seen.values(), key=lambda m: (not m.get("poster_path"), -(m.get("vote_count") or 0)))[0]
+    # Pass 2: best fuzzy result (old behaviour)
+    for p, rs in results:
+        if rs:
+            ranked = sorted(rs, key=lambda m: (not near(m), not m.get("poster_path")))
             if "year" in p or "primary_release_year" in p or near(ranked[0]):
                 return ranked[0]
     return None
 
+# Hand-checked TMDB ids for titles the search gets wrong ("tv:N" = TV series; None = no poster)
+OVERRIDES = {
+    "M001713": 595931,      # The Climb (2019)
+    "M001996": 381288,      # Split (2016)
+    "M002402": "tv:19614",  # It (1990 mini-series)
+    "M002625": "tv:87739",  # The Queen's Gambit
+    "M002677": "tv:235345", # Beckham
+    "M003270": "tv:87104",  # Years and Years
+    "M003304": "tv:249042", # Adolescence
+    "M003596": "tv:285322", # Below
+    "M003527": "tv:320472", # Kylie
+    "M002105": "tv:197564", # Gazza
+    "M002273": None,        # Machete (Grindhouse fake trailer)
+    "M002276": None,        # Thanksgiving (Grindhouse fake trailer)
+    "M002277": None,        # Don't (Grindhouse fake trailer)
+}
+
 def do_film(item):
     mid, f = item
+    if mid in OVERRIDES:
+        v = OVERRIDES[mid]
+        if v is None: return mid, None, None
+        kind, i = ("tv", v[3:]) if isinstance(v, str) else ("movie", v)
+        det = get(f"/{kind}/{i}", append_to_response="credits")
+        if det and kind == "tv": det["release_date"] = det.get("first_air_date")
+        return mid, det, det
     m = find_movie(f["t"], f["y"])
     if not m: return mid, None, None
     det = get(f"/movie/{m['id']}", append_to_response="credits")
@@ -60,7 +94,10 @@ def ok(mid):
     if v is None: return False
     ry, y = v.get("ry"), site["films"][mid]["y"]
     return bool(v.get("p")) and ry and ry.isdigit() and abs(int(ry) - int(y)) <= 2
-for mid in [m for m in img["films"] if m in site["films"] and not ok(m)]:
+def wrong_override(mid):
+    v = OVERRIDES.get(mid, False)
+    return v is not False and str(img["films"][mid].get("id")) != str(v if v is None or isinstance(v, int) else v[3:])
+for mid in [m for m in img["films"] if m in site["films"] and (not ok(m) or wrong_override(m))]:
     del img["films"][mid]
 todo = [(mid, f) for mid, f in site["films"].items() if mid not in img["films"]]
 print("films to look up:", len(todo), file=sys.stderr)
