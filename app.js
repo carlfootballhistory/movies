@@ -240,18 +240,61 @@ const pages = {
         { t: "Films seen", n: 1, v: r => map[r].length, h: r => map[r].length },
       ], ids, { sort: 2, desc: 1 })}`;
   },
-  franchises() {
-    const names = Object.keys(S.franchises);
-    return `<h1>Franchises</h1><p class="muted">${names.length} series with at least two instalments watched.</p>
-    ${table([
-      { t: "Franchise", v: n => n.toLowerCase(), h: n => `<a href="#/franchise/${fran(n)}">${esc(n)}</a>` },
-      { t: "Films", n: 1, v: n => S.franchises[n].length, h: n => S.franchises[n].length },
-      { t: "Avg rating", n: 1, v: n => personStats(S.franchises[n]).avg, h: n => r2(personStats(S.franchises[n]).avg) },
-    ], names, { sort: 1, desc: 1 })}`;
+  franchises(sortKey) {
+    sortKey ||= "films";
+    const names = Object.keys(S.franchises), fs = n => franchiseStats(n);
+    const sorters = { films: (a, b) => fs(b).films - fs(a).films || a.localeCompare(b), rating: (a, b) => (fs(b).avg ?? -1) - (fs(a).avg ?? -1), views: (a, b) => fs(b).views - fs(a).views, az: (a, b) => a.localeCompare(b) };
+    const sorted = names.slice().sort(sorters[sortKey] || sorters.films);
+    const allIds = [...new Set(names.flatMap(n => S.franchises[n]))];
+    const rated = names.filter(n => fs(n).films >= 3 && fs(n).avg != null);
+    const best = rated.slice().sort((a, b) => fs(b).avg - fs(a).avg)[0], worst = rated.slice().sort((a, b) => fs(a).avg - fs(b).avg)[0];
+    const most = names.slice().sort((a, b) => fs(b).views - fs(a).views)[0];
+    const labels = { films: "Most films", rating: "Highest rated", views: "Most viewings", az: "A–Z" };
+    return `<h1>Franchises</h1><p class="muted">${names.length} series with at least two instalments in your diary.</p>
+    <div class="tiles">${tile(names.length, "Franchises", "🎞️")}${tile(allIds.length.toLocaleString(), "Franchise films watched")}
+      ${tile(personStats(allIds).views.toLocaleString(), "Diary entries")}${tile(r2(personStats(allIds).avg), `Average rating (overall ${OVERALL.toFixed(2)})`)}
+      ${best ? tile(`<a href="#/franchise/${fran(best)}">${esc(best)}</a>`, `Best rated (3+ films) · ${r2(fs(best).avg)}`, "🏆") : ""}
+      ${worst ? tile(`<a href="#/franchise/${fran(worst)}">${esc(worst)}</a>`, `Lowest rated (3+ films) · ${r2(fs(worst).avg)}`) : ""}
+      ${tile(`<a href="#/franchise/${fran(most)}">${esc(most)}</a>`, `Most viewings · ${fs(most).views}`, "🔁")}</div>
+    <div class="filters">${Object.entries(labels).map(([k, l]) => k === sortKey ? `<b>${l}</b>` : `<a href="#/franchises/${k}">${l}</a>`).join("")}</div>
+    <div class="fgrid">${sorted.map(n => { const f = fs(n), ids = S.franchises[n];
+      return `<a class="fcard" href="#/franchise/${fran(n)}"><div class="fstack">${ids.slice(0, 4).map((m, i) => `<span style="--i:${i}">${F[m].img ? `<img loading="lazy" alt="" src="${TMDB}w185${esc(F[m].img)}">` : `<em style="--h:${hash(F[m].t + F[m].y) % 360}">${esc(F[m].t)}</em>`}</span>`).join("")}</div>
+        <div class="finfo"><b>${esc(n)}</b><small>${f.films} films · ${f.views} viewings · ${f.span}</small><span>${stars(f.avg != null ? Math.round(f.avg * 2) / 2 : null)} <small>${r2(f.avg)}</small></span></div></a>`; }).join("")}</div>`;
   },
   franchise(name) {
     name = decodeURIComponent(name || ""); const ids = S.franchises[name]; if (!ids) return notFound();
-    return `<h1>${esc(name)}</h1><p><a href="#/franchises">← All franchises</a></p>${table(filmCols, ids)}`;
+    const f = franchiseStats(name), first = ids[0], lead = ids.find(m => F[m].img);
+    const views = ids.flatMap(m => F[m].v.map(i => DIARY[i])).sort((a, b) => a.d.localeCompare(b.d));
+    const ratedIds = ids.filter(m => FILMSTATS[m].avg != null);
+    const best = ratedIds.slice().sort((a, b) => FILMSTATS[b].avg - FILMSTATS[a].avg)[0], worst = ratedIds.slice().sort((a, b) => FILMSTATS[a].avg - FILMSTATS[b].avg)[0];
+    const trend = ratedIds.length > 1 ? FILMSTATS[ratedIds[ratedIds.length - 1]].avg - FILMSTATS[ratedIds[0]].avg : null;
+    const count = list => { const c = {}; list.forEach(p => c[p] = (c[p] || 0) + 1); return Object.entries(c).filter(e => e[1] > 1 || list === null).sort((a, b) => b[1] - a[1] || P[a[0]].n.localeCompare(P[b[0]].n)); };
+    const dirs = (() => { const c = {}; ids.forEach(m => F[m].dir.forEach(p => c[p] = (c[p] || 0) + 1)); return Object.entries(c).sort((a, b) => b[1] - a[1]); })();
+    const regulars = count(ids.flatMap(m => [...new Set(F[m].cast.map(c => c[0]))])).slice(0, 18);
+    const deadCast = [...new Set(ids.flatMap(m => F[m].cast.map(c => c[0])))].filter(p => P[p]?.x);
+    const yrs = Object.keys(YEARCOUNT).sort();
+    return `<section class="film-hero${lead ? " has-img" : ""}" style="--h:${hash(name) % 360}${lead ? `;--bg:url('${TMDB}w780${esc(F[lead].img)}')` : ""}">
+      ${poster(first, { big: true })}
+      <div class="film-info"><span class="eyebrow"><a href="#/franchises">Franchises</a> · ${f.films} films · ${f.span}</span>
+        <h1 class="display">${esc(name)}</h1>
+        <div class="bigstars">${stars(f.avg != null ? Math.round(f.avg * 2) / 2 : null)} <span class="muted">average ${r2(f.avg)} · your overall ${OVERALL.toFixed(2)}</span></div>
+        <div class="tiles">${tile(f.views, "Diary entries")}${tile(views.filter(v => v.rw).length, "Rewatches")}
+          ${tile(fmtDate(views[0]?.d), "First watched")}${tile(fmtDate(views[views.length - 1]?.d), "Latest watch")}
+          ${trend != null ? tile(`<span class="${trend >= 0 ? "up" : "down"}">${trend >= 0 ? "+" : "−"}${Math.abs(trend).toFixed(1)}</span>`, "Latest vs first instalment") : ""}
+          ${deadCast.length ? tile(deadCast.length, "Cast members who have died") : ""}</div>
+        ${best ? `<p class="note">🏆 Best: ${filmLink(best)} ${stars(FILMSTATS[best].avg)}${worst && worst !== best ? ` &nbsp; 👎 Weakest: ${filmLink(worst)} ${stars(FILMSTATS[worst].avg)}` : ""}</p>` : ""}
+      </div></section>
+    <h2 class="section">The series in order</h2>
+    <div class="shelf">${ids.map((m, i) => poster(m, { note: `#${i + 1} · ${FILMSTATS[m].views}× watched` })).join("")}</div>
+    <div class="cols">
+      <div><h2>Your rating by instalment</h2>${bars(ids.map((m, i) => i + 1), ids.map(m => FILMSTATS[m].avg ?? 0), i => `#${i}`)}</div>
+      <div><h2>When you watched them</h2>${bars(yrs, yrs.map(y => views.filter(v => v.d.startsWith(y)).length), y => `<a href="#/diary/${y}">${y}</a>`)}</div>
+    </div>
+    <div class="cols">
+      <div><h2>Directors</h2><div class="pgrid">${dirs.map(([p, n]) => personCard(p, `${n} film${n > 1 ? "s" : ""} in the series`)).join("")}</div></div>
+      ${regulars.length ? `<div><h2>Series regulars</h2><div class="pgrid">${regulars.map(([p, n]) => personCard(p, `${n} of ${f.films} films`)).join("")}</div></div>` : ""}
+    </div>
+    <h2 class="section">All films</h2>${table([{ t: "#", n: 1, v: r => ids.indexOf(r), h: r => ids.indexOf(r) + 1 }, ...filmCols], ids, { sort: 0, desc: 0 })}`;
   },
   remakes() {
     return `<h1>Remakes, reboots & new adaptations</h1><p class="muted">${S.remakes.length} pairs where both versions were watched.</p>
@@ -266,6 +309,12 @@ const pages = {
 function bars(labels, vals, lab = l => l) {
   const mx = Math.max(1, ...vals);
   return `<div class="bars">${vals.map(v => `<div style="height:${v / mx * 100}%"><span>${v || ""}</span></div>`).join("")}</div><div class="barlabels">${labels.map(l => `<span>${lab(l)}</span>`).join("")}</div>`;
+}
+const FS = {};
+function franchiseStats(n) {
+  if (FS[n]) return FS[n];
+  const ids = S.franchises[n], st = personStats(ids), ys = ids.map(m => F[m].y).filter(Boolean);
+  return FS[n] = { films: ids.length, views: st.views, avg: st.avg, span: ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : "" };
 }
 function role(fid, pid) { return (F[fid].cast.find(c => c[0] === pid) || [])[1] || ""; }
 function notFound() { return `<h1>Not found</h1><p><a href="#/">Back home</a></p>`; }
