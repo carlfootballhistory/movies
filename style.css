@@ -179,5 +179,6 @@ main>h1{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:58p
 .finfo{padding:12px 16px 14px;display:flex;flex-direction:column;gap:2px}
 .finfo b{font-size:16px}.finfo small{color:var(--muted);font-size:12px}
 .tile b a{color:var(--text)}.tile b a:hover{color:var(--accent)}
-.film-info .eyebrow a{color:var(--muted)}.film-info .eyebrow a:hover{color:#fff}
+.film-info .eyebrow a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.film-info .eyebrow a:hover{color:#fff}
+h2 a{color:inherit}h2 a:hover{color:var(--accent)}
 .tile b:has(a){font-size:18px;line-height:1.25}
