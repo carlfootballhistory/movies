@@ -10,11 +10,15 @@ const r2 = v => v == null ? "–" : v.toFixed(2);
 const filmLink = id => { const f = F[id]; return f ? `<a href="#/film/${id}">${esc(f.t)}</a> <span class="muted">(${esc(f.y)})</span>` : esc(id); };
 const personLink = id => { const p = P[id]; if (!p) return esc(id); return `<a href="#/person/${id}"${p.x ? ' class="dead"' : ""}>${esc(p.n)}${p.x ? " †" : ""}</a>`; };
 const fran = encodeURIComponent;
+const TMDB = "https://image.tmdb.org/t/p/";
 const hash = str => { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 const poster = (id, opts = {}) => {
   const f = F[id]; if (!f) return "";
   const h = hash(f.t + f.y) % 360, h2 = (h + 40 + hash(f.y) % 80) % 360;
   const r = opts.r !== undefined ? opts.r : FILMSTATS[id]?.avg;
+  if (f.img) return `<a class="poster real${opts.big ? " big" : ""}" href="#/film/${id}" title="${esc(f.t)} (${esc(f.y)})">
+    <img loading="lazy" alt="${esc(f.t)} poster" src="${TMDB}${opts.big ? "w500" : "w342"}${esc(f.img)}">
+    ${opts.note || (r != null && !opts.big) ? `<span class="p-foot">${opts.note ? `<span class="p-note">${opts.note}</span>` : ""}${r != null && !opts.big ? `<span class="p-rating">${stars(Math.round(r * 2) / 2)}</span>` : ""}</span>` : ""}</a>`;
   return `<a class="poster${opts.big ? " big" : ""}" href="#/film/${id}" style="--h:${h};--h2:${h2}" title="${esc(f.t)} (${esc(f.y)})">
     <span class="p-year">${esc(f.y)}</span><span class="p-title${Math.max(...f.t.split(" ").map(w => w.length)) > 9 ? " long" : ""}">${esc(f.t)}</span>
     ${opts.note ? `<span class="p-note">${opts.note}</span>` : ""}
@@ -22,6 +26,7 @@ const poster = (id, opts = {}) => {
 };
 const initials = n => String(n).replace(/\(.*?\)/g, "").split(/\s+/).filter(Boolean).map(w => w[0]).filter(c => /\p{L}/u.test(c)).slice(0, 2).join("").toUpperCase();
 const avatar = (pid, big) => { const p = P[pid]; if (!p) return ""; const h = hash(p.n) % 360;
+  if (p.img) return `<span class="avatar photo${big ? " big" : ""}${p.x ? " gone" : ""}"><img loading="lazy" alt="" src="${TMDB}${big ? "h632" : "w185"}${esc(p.img)}"></span>`;
   return `<span class="avatar${big ? " big" : ""}${p.x ? " gone" : ""}" style="--h:${h}">${esc(initials(p.n))}</span>`; };
 const personCard = (pid, sub) => `<a class="pcard" href="#/person/${pid}">${avatar(pid)}<span><b${P[pid].x ? ' class="dead"' : ""}>${esc(P[pid].n)}${P[pid].x ? " †" : ""}</b><small>${sub}</small></span></a>`;
 const tile = (val, label, icon = "") => `<div class="tile">${icon ? `<i>${icon}</i>` : ""}<b>${val}</b><span>${label}</span></div>`;
@@ -148,7 +153,7 @@ const pages = {
     const f = F[id]; if (!f) return notFound();
     const st = FILMSTATS[id];
     const views = f.v.map(i => DIARY[i]);
-    return `<section class="film-hero" style="--h:${hash(f.t + f.y) % 360}">
+    return `<section class="film-hero${f.img ? " has-img" : ""}" style="--h:${hash(f.t + f.y) % 360}${f.img ? `;--bg:url('${TMDB}w780${esc(f.img)}')` : ""}">
       ${poster(id, { big: true })}
       <div class="film-info"><span class="eyebrow">${esc(f.y)}${FRAN_OF[id] ? " · " + FRAN_OF[id].map(n => `<a href="#/franchise/${fran(n)}">${esc(n)}</a>`).join(", ") : ""}</span>
         <h1 class="display">${esc(f.t)}</h1>
@@ -312,6 +317,6 @@ function setupSearch() {
 
 fetch("data/site.json").then(r => r.json()).then(data => {
   S = data; index(); setupSearch();
-  $("#foot").innerHTML = `Built from Carl's film workbook on ${fmtDate(S.built)}. Cast and life-status coverage is partial.`;
+  $("#foot").innerHTML = `Built from Carl's film workbook on ${fmtDate(S.built)}. Cast and life-status coverage is partial.<span class="tmdb-credit">Posters and photos from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>`;
   window.onhashchange = route; route();
 }).catch(e => { $("#app").innerHTML = `<p>Could not load data: ${esc(e)}</p>`; });
