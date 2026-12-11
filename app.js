@@ -16,7 +16,7 @@ const poster = (id, opts = {}) => {
   const h = hash(f.t + f.y) % 360, h2 = (h + 40 + hash(f.y) % 80) % 360;
   const r = opts.r !== undefined ? opts.r : FILMSTATS[id]?.avg;
   return `<a class="poster${opts.big ? " big" : ""}" href="#/film/${id}" style="--h:${h};--h2:${h2}" title="${esc(f.t)} (${esc(f.y)})">
-    <span class="p-year">${esc(f.y)}</span><span class="p-title">${esc(f.t)}</span>
+    <span class="p-year">${esc(f.y)}</span><span class="p-title${Math.max(...f.t.split(" ").map(w => w.length)) > 9 ? " long" : ""}">${esc(f.t)}</span>
     ${opts.note ? `<span class="p-note">${opts.note}</span>` : ""}
     ${r != null && !opts.big ? `<span class="p-rating">${stars(Math.round(r * 2) / 2)}</span>` : ""}</a>`;
 };
