@@ -102,7 +102,23 @@ for r in rows("Deceased Directors", 1):
             info = dead.get(pid, {})
             dead[pid] = {"died": info.get("died") or d(r[1]), "age": info.get("age") or num(r[2]),
                          "born": info.get("born") or find_born(text), "src": info.get("src") or r[11]}
+# Causes of death from the Deceased Actor Analysis lists (100+ and 30-and-below)
+name_to_pid = {}
+for pid in dead:
+    if pid in people:
+        name_to_pid.setdefault(people[pid]["n"].lower(), pid)
+causes = {}
+for r in rows("Deceased Actor Analysis", 1):
+    r = list(r) + [None] * 10
+    for c in range(len(r) - 4):
+        if isinstance(r[c], str) and r[c].endswith("†") and isinstance(r[c + 1], (int, float)) and isinstance(r[c + 3], str):
+            pid = name_to_pid.get(clean(r[c]).lower())
+            if pid:
+                causes[pid] = r[c + 3]
+            break
 for pid, info in dead.items():
+    if pid in causes:
+        info["cause"] = causes[pid]
     if pid in people:
         people[pid]["x"] = {k: v for k, v in info.items() if v is not None}
 

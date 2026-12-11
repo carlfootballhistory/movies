@@ -158,7 +158,7 @@ const pages = {
     const filmRow = f => `<tr><td>${filmLink(f)}</td><td class="n">${stars(Math.round(FILMSTATS[f].avg * 2) / 2)}</td></tr>`;
     return `<h1${x ? ' class="dead"' : ""}>${esc(p.n)}${x ? " †" : ""}</h1>
       <p class="muted">${[a.length && "Actor", d.length && "Director"].filter(Boolean).join(" · ")}</p>
-      ${x ? `<div class="memo">${x.born ? `Born ${fmtDate(x.born)}<br>` : ""}Died ${fmtDate(x.died)}${x.age != null ? `, aged ${x.age}` : ""}${x.src ? `<br><small class="muted">Source: ${esc(x.src)}</small>` : ""}</div>` : ""}
+      ${x ? `<div class="memo">${x.born ? `Born ${fmtDate(x.born)}<br>` : ""}Died ${fmtDate(x.died)}${x.age != null ? `, aged ${x.age}` : ""}${x.cause ? `<br>Cause of death: ${esc(x.cause)}` : ""}${x.src ? `<br><small class="muted">Source: ${esc(x.src)}</small>` : ""}</div>` : ""}
       <div class="tiles">
         <div class="tile"><b>${st.films}</b><span>Films seen</span></div>
         <div class="tile"><b>${st.views}</b><span>Diary entries</span></div>
@@ -179,9 +179,24 @@ const pages = {
   },
   deceased(tab) {
     tab ||= "actors";
+    const tabs = [["actors", "Actors"], ["directors", "Directors"], ["100", "Aged 100+"], ["young", "Aged 30 and under"]];
+    const nav = `<div class="filters">${tabs.map(([k, l]) => k === tab ? `<b>${l}</b>` : `<a href="#/deceased/${k}">${l}</a>`).join(" · ")}</div>`;
+    const seen = r => new Set([...(ACT[r] || []), ...(DIR[r] || [])]).size;
+    if (tab === "100" || tab === "young") {
+      const ids = Object.keys(P).filter(p => P[p].x?.age != null && (tab === "100" ? P[p].x.age >= 100 : P[p].x.age <= 30) && (ACT[p] || DIR[p]));
+      return `<h1>In memoriam</h1>${nav}<p class="muted">${ids.length} people from films in the diary who died ${tab === "100" ? "aged 100 or over" : "aged 30 or under"}.</p>
+      ${table([
+        { t: "Name", v: r => P[r].n.toLowerCase(), h: personLink },
+        { t: "Age", n: 1, v: r => P[r].x.age, h: r => P[r].x.age },
+        { t: "Born", n: 1, v: r => P[r].x.born, h: r => fmtDate(P[r].x.born) },
+        { t: "Died", n: 1, v: r => P[r].x.died, h: r => fmtDate(P[r].x.died) },
+        { t: "Cause of death", v: r => P[r].x.cause || "", h: r => esc(P[r].x.cause || "Not recorded") },
+        { t: "Films seen", n: 1, v: seen, h: seen },
+      ], ids, { sort: 1, desc: tab === "100" ? 1 : 0 })}`;
+    }
     const map = tab === "directors" ? DIR : ACT;
     const ids = Object.keys(map).filter(p => P[p].x);
-    return `<h1>In memoriam</h1><div class="filters">${["actors", "directors"].map(t => t === tab ? `<b>${t[0].toUpperCase() + t.slice(1)}</b>` : `<a href="#/deceased/${t}">${t[0].toUpperCase() + t.slice(1)}</a>`).join(" · ")}</div>
+    return `<h1>In memoriam</h1>${nav}
       <p class="muted">${ids.length.toLocaleString()} ${tab} from films in the diary who have died.</p>
       ${table([
         { t: "Name", v: r => P[r].n.toLowerCase(), h: personLink },
