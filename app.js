@@ -10,6 +10,21 @@ const r2 = v => v == null ? "–" : v.toFixed(2);
 const filmLink = id => { const f = F[id]; return f ? `<a href="#/film/${id}">${esc(f.t)}</a> <span class="muted">(${esc(f.y)})</span>` : esc(id); };
 const personLink = id => { const p = P[id]; if (!p) return esc(id); return `<a href="#/person/${id}"${p.x ? ' class="dead"' : ""}>${esc(p.n)}${p.x ? " †" : ""}</a>`; };
 const fran = encodeURIComponent;
+const hash = str => { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+const poster = (id, opts = {}) => {
+  const f = F[id]; if (!f) return "";
+  const h = hash(f.t + f.y) % 360, h2 = (h + 40 + hash(f.y) % 80) % 360;
+  const r = opts.r !== undefined ? opts.r : FILMSTATS[id]?.avg;
+  return `<a class="poster${opts.big ? " big" : ""}" href="#/film/${id}" style="--h:${h};--h2:${h2}" title="${esc(f.t)} (${esc(f.y)})">
+    <span class="p-year">${esc(f.y)}</span><span class="p-title">${esc(f.t)}</span>
+    ${opts.note ? `<span class="p-note">${opts.note}</span>` : ""}
+    ${r != null && !opts.big ? `<span class="p-rating">${stars(Math.round(r * 2) / 2)}</span>` : ""}</a>`;
+};
+const initials = n => String(n).replace(/\(.*?\)/g, "").split(/\s+/).filter(Boolean).map(w => w[0]).filter(c => /\p{L}/u.test(c)).slice(0, 2).join("").toUpperCase();
+const avatar = (pid, big) => { const p = P[pid]; if (!p) return ""; const h = hash(p.n) % 360;
+  return `<span class="avatar${big ? " big" : ""}${p.x ? " gone" : ""}" style="--h:${h}">${esc(initials(p.n))}</span>`; };
+const personCard = (pid, sub) => `<a class="pcard" href="#/person/${pid}">${avatar(pid)}<span><b${P[pid].x ? ' class="dead"' : ""}>${esc(P[pid].n)}${P[pid].x ? " †" : ""}</b><small>${sub}</small></span></a>`;
+const tile = (val, label, icon = "") => `<div class="tile">${icon ? `<i>${icon}</i>` : ""}<b>${val}</b><span>${label}</span></div>`;
 
 function index() {
   F = S.films; P = S.people; DIARY = S.diary;
@@ -75,40 +90,46 @@ const peopleCols = (map, label) => [
 const pages = {
   home() {
     const rated = DIARY.map(d => d.r).filter(r => r != null);
-    const years = {}; DIARY.forEach(d => { const y = d.d.slice(0, 4); years[y] = (years[y] || 0) + 1; });
-    const ys = Object.keys(years).sort(), mx = Math.max(...Object.values(years));
-    const dist = {}; rated.forEach(r => dist[r] = (dist[r] || 0) + 1);
-    const rs = [0.5,1,1.5,2,2.5,3,3.5,4,4.5,5], dm = Math.max(...rs.map(r => dist[r] || 0));
-    const topA = Object.keys(ACT).sort((a, b) => ACT[b].length - ACT[a].length).slice(0, 15);
-    const topD = Object.keys(DIR).sort((a, b) => DIR[b].length - DIR[a].length).slice(0, 15);
-    const recentDead = Object.keys(P).filter(p => P[p].x?.died).sort((a, b) => P[b].x.died.localeCompare(P[a].x.died)).slice(0, 8);
-    return `<h1>Film diary</h1><p class="muted">${DIARY.length.toLocaleString()} diary entries from ${fmtDate(DIARY[0].d)} to ${fmtDate(DIARY[DIARY.length-1].d)}</p>
-    <div class="tiles">
-      <div class="tile"><b>${DIARY.length.toLocaleString()}</b><span>Diary entries</span></div>
-      <div class="tile"><b>${Object.keys(F).length.toLocaleString()}</b><span>Different films</span></div>
-      <div class="tile"><b>${r2(avg(rated))}</b><span>Average rating</span></div>
-      <div class="tile"><b>${DIARY.filter(d => d.rw).length.toLocaleString()}</b><span>Rewatches</span></div>
-      <div class="tile"><b>${Object.keys(ACT).length.toLocaleString()}</b><span>Actors</span></div>
-      <div class="tile"><b>${Object.keys(DIR).length.toLocaleString()}</b><span>Directors</span></div>
+    const ys = Object.keys(YEARCOUNT).sort();
+    const rs = [0.5,1,1.5,2,2.5,3,3.5,4,4.5,5], dist = rs.map(r => rated.filter(x => x === r).length);
+    const topA = Object.keys(ACT).sort((a, b) => ACT[b].length - ACT[a].length).slice(0, 12);
+    const topD = Object.keys(DIR).sort((a, b) => DIR[b].length - DIR[a].length).slice(0, 12);
+    const recentDead = Object.keys(P).filter(p => P[p].x?.died && (ACT[p] || DIR[p])).sort((a, b) => P[b].x.died.localeCompare(P[a].x.died)).slice(0, 8);
+    const recent = DIARY.slice(-14).reverse();
+    const thisYear = ys[ys.length - 1], ty = DIARY.filter(d => d.d.startsWith(thisYear));
+    const best = Object.keys(F).filter(id => FILMSTATS[id].avg === 5).sort((a, b) => (FILMSTATS[b].last || "").localeCompare(FILMSTATS[a].last || "")).slice(0, 14);
+    return `<section class="hero">
+      <div class="hero-text"><span class="eyebrow">Letterboxd diary · since ${fmtDate(DIARY[0].d)}</span>
+      <h1 class="display">Carl's Film Diary</h1>
+      <p>${DIARY.length.toLocaleString()} viewings, ${Object.keys(F).length.toLocaleString()} films and ${Object.keys(ACT).length.toLocaleString()} actors, all cross-linked. Last watched <a href="#/film/${DIARY[DIARY.length-1].m}">${esc(F[DIARY[DIARY.length-1].m].t)}</a> on ${fmtDate(DIARY[DIARY.length-1].d)}.</p></div>
+      <div class="tiles hero-tiles">
+        ${tile(DIARY.length.toLocaleString(), "Diary entries", "🎬")}
+        ${tile(Object.keys(F).length.toLocaleString(), "Different films", "🎞️")}
+        ${tile(r2(avg(rated)), "Average rating", "⭐")}
+        ${tile(DIARY.filter(d => d.rw).length.toLocaleString(), "Rewatches", "🔁")}
+        ${tile(ty.length.toLocaleString(), `Watched in ${thisYear}`, "📅")}
+        ${tile(Object.keys(DIR).length.toLocaleString(), "Directors", "🎥")}
+      </div></section>
+    <h2 class="section">Recently watched <a class="more-link" href="#/diary">Full diary →</a></h2>
+    <div class="shelf">${recent.map(d => poster(d.m, { r: d.r, note: fmtDate(d.d) + (d.rw ? " · rewatch" : "") })).join("")}</div>
+    <div class="cols">
+      <div class="panel"><h2>Films watched per year</h2>${bars(ys, ys.map(y => YEARCOUNT[y]), y => `<a href="#/diary/${y}">${y}</a>`)}</div>
+      <div class="panel"><h2>Ratings given</h2>${bars(rs, dist, r => (r >= 1 ? Math.floor(r) : "") + (r % 1 ? "½" : "") + "★")}</div>
     </div>
-    <div class="cols"><div><h2>Films per year watched</h2>
-      <div class="bars">${ys.map(y => `<div style="height:${years[y]/mx*100}%"><span>${years[y]}</span></div>`).join("")}</div>
-      <div class="barlabels">${ys.map(y => `<span><a href="#/diary/${y}">${y}</a></span>`).join("")}</div></div>
-    <div><h2>Ratings given</h2>
-      <div class="bars">${rs.map(r => `<div style="height:${(dist[r]||0)/dm*100}%"><span>${dist[r]||0}</span></div>`).join("")}</div>
-      <div class="barlabels">${rs.map(r => `<span>${r}</span>`).join("")}</div></div></div>
-    <h2>Recently watched</h2>
-    <table><tbody>${DIARY.slice(-12).reverse().map(d => `<tr><td>${fmtDate(d.d)}</td><td>${filmLink(d.m)}${d.rw ? '<span class="pill">rewatch</span>' : ""}</td><td>${stars(d.r)}</td></tr>`).join("")}</tbody></table>
-    <div class="cols"><div><h2>Most-watched actors</h2><table><tbody>${topA.map(p => `<tr><td>${personLink(p)}</td><td class="n">${ACT[p].length} films</td></tr>`).join("")}</tbody></table><p><a href="#/actors">All actors →</a></p></div>
-    <div><h2>Most-watched directors</h2><table><tbody>${topD.map(p => `<tr><td>${personLink(p)}</td><td class="n">${DIR[p].length} films</td></tr>`).join("")}</tbody></table><p><a href="#/directors">All directors →</a></p></div></div>
-    <h2>Recently passed away</h2><table><tbody>${recentDead.map(p => `<tr><td>${personLink(p)}</td><td>${fmtDate(P[p].x.died)}</td><td class="n">${P[p].x.age ?? ""}</td><td class="n">${(ACT[p]?.length || 0) + (DIR[p]?.length || 0)} films seen</td></tr>`).join("")}</tbody></table><p><a href="#/deceased">In memoriam →</a></p>`;
+    ${best.length ? `<h2 class="section">Recent five-star films</h2><div class="shelf">${best.map(id => poster(id)).join("")}</div>` : ""}
+    <div class="cols">
+      <div class="panel"><h2>Most-watched actors <a class="more-link" href="#/actors">All →</a></h2><div class="pgrid">${topA.map((p, i) => personCard(p, `#${i + 1} · ${ACT[p].length} films`)).join("")}</div></div>
+      <div class="panel"><h2>Most-watched directors <a class="more-link" href="#/directors">All →</a></h2><div class="pgrid">${topD.map((p, i) => personCard(p, `#${i + 1} · ${DIR[p].length} films`)).join("")}</div></div>
+    </div>
+    <div class="panel memoriam"><h2>Recently passed away <a class="more-link" href="#/deceased">In memoriam →</a></h2>
+      <div class="pgrid wide">${recentDead.map(p => personCard(p, `Died ${fmtDate(P[p].x.died)}${P[p].x.age != null ? `, aged ${P[p].x.age}` : ""} · ${new Set([...(ACT[p] || []), ...(DIR[p] || [])]).size} films seen`)).join("")}</div></div>`;
   },
   diary(year) {
     const ys = [...new Set(DIARY.map(d => d.d.slice(0, 4)))].sort().reverse();
     year ||= ys[0];
     const rows = DIARY.map((d, i) => i).filter(i => DIARY[i].d.startsWith(year)).reverse();
     const rated = rows.map(i => DIARY[i].r).filter(r => r != null);
-    return `<h1>Diary ${esc(year)}</h1><div class="filters">${ys.map(y => y === year ? `<b>${y}</b>` : `<a href="#/diary/${y}">${y}</a>`).join(" · ")}</div>
+    return `<h1>Diary ${esc(year)}</h1><div class="filters">${ys.map(y => y === year ? `<b>${y}</b>` : `<a href="#/diary/${y}">${y}</a>`).join("")}</div>
       <p class="muted">${rows.length} entries · average rating ${r2(avg(rated))} · ${rows.filter(i => DIARY[i].rw).length} rewatches</p>
       ${table([
         { t: "Date", v: i => DIARY[i].d, h: i => fmtDate(DIARY[i].d) },
@@ -127,13 +148,21 @@ const pages = {
     const f = F[id]; if (!f) return notFound();
     const st = FILMSTATS[id];
     const views = f.v.map(i => DIARY[i]);
-    return `<h1>${esc(f.t)} <span class="muted">(${esc(f.y)})</span></h1>
-      <p>Directed by ${f.dir.map(personLink).join(", ") || '<span class="muted">not credited</span>'}${f.lb ? ` · <a href="${esc(f.lb)}" target="_blank" rel="noopener">Letterboxd ↗</a>` : ""}</p>
-      <div class="tiles"><div class="tile"><b>${st.views}</b><span>Times watched</span></div><div class="tile"><b>${r2(st.avg)}</b><span>Average rating</span></div><div class="tile"><b>${fmtDate(st.first)}</b><span>First watched</span></div></div>
-      ${FRAN_OF[id] ? `<p>Part of ${FRAN_OF[id].map(n => `<a href="#/franchise/${fran(n)}">${esc(n)}</a>`).join(", ")}</p>` : ""}
-      ${REM_OF[id] ? REM_OF[id].map(r => `<p>${esc(r.rel)}: ${filmLink(r.a)} → ${filmLink(r.b)}</p>`).join("") : ""}
-      <div class="cols"><div><h2>Cast</h2>${f.cast.length ? `<table><tbody>${f.cast.map(([p, role]) => `<tr><td>${personLink(p)}</td><td class="muted">${esc(role)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">No cast recorded yet.</p>'}</div>
-      <div><h2>Viewings</h2><table><tbody>${views.map(v => `<tr><td>${fmtDate(v.d)}</td><td>${stars(v.r)}</td><td>${v.rw ? '<span class="pill">rewatch</span>' : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
+    return `<section class="film-hero" style="--h:${hash(f.t + f.y) % 360}">
+      ${poster(id, { big: true })}
+      <div class="film-info"><span class="eyebrow">${esc(f.y)}${FRAN_OF[id] ? " · " + FRAN_OF[id].map(n => `<a href="#/franchise/${fran(n)}">${esc(n)}</a>`).join(", ") : ""}</span>
+        <h1 class="display">${esc(f.t)}</h1>
+        <p class="byline">Directed by ${f.dir.map(personLink).join(", ") || '<span class="muted">not credited</span>'}</p>
+        <div class="bigstars">${stars(st.avg != null ? Math.round(st.avg * 2) / 2 : null)} <span class="muted">${st.avg != null ? `your rating${st.views > 1 ? " (average)" : ""}` : "not rated"}</span></div>
+        <div class="tiles">${tile(st.views, "Times watched")}${tile(fmtDate(st.first), "First watched")}${tile(fmtDate(st.last), "Latest watch")}</div>
+        ${REM_OF[id] ? REM_OF[id].map(r => `<p class="note">↺ ${esc(r.rel)}: ${filmLink(r.a)} → ${filmLink(r.b)}</p>`).join("") : ""}
+        ${f.lb ? `<a class="btn" href="${esc(f.lb)}" target="_blank" rel="noopener">View on Letterboxd ↗</a>` : ""}
+      </div></section>
+      <div class="cols">
+        <div class="panel"><h2>Cast</h2>${f.cast.length ? `<div class="castlist">${f.cast.map(([p, role]) => personCard(p, esc(role))).join("")}</div>` : '<p class="muted">No cast recorded yet.</p>'}</div>
+        <div class="panel"><h2>Your viewings</h2><table><tbody>${views.map(v => `<tr><td>${fmtDate(v.d)}</td><td>${stars(v.r)}</td><td>${v.rw ? '<span class="pill">rewatch</span>' : ""}</td></tr>`).join("")}</tbody></table>
+        ${FRAN_OF[id] ? FRAN_OF[id].map(n => `<h2>${esc(n)} series</h2><div class="shelf small">${S.franchises[n].map(m => poster(m)).join("")}</div>`).join("") : ""}</div>
+      </div>`;
   },
   person(id) {
     const p = P[id]; if (!p) return notFound();
@@ -154,10 +183,10 @@ const pages = {
     const dirsOf = count(a.flatMap(f => F[f].dir));
     const costars = count(a.flatMap(f => F[f].cast.map(c => c[0])));
     const actorsFor = count(d.flatMap(f => F[f].cast.map(c => c[0])));
-    const collab = (title, list, what) => list.length ? `<div><h2>${title}</h2><table><tbody>${list.map(([q, n]) => `<tr><td>${personLink(q)}</td><td class="n">${n} ${what}</td></tr>`).join("")}</tbody></table></div>` : "";
-    const filmRow = f => `<tr><td>${filmLink(f)}</td><td class="n">${stars(Math.round(FILMSTATS[f].avg * 2) / 2)}</td></tr>`;
-    return `<h1${x ? ' class="dead"' : ""}>${esc(p.n)}${x ? " †" : ""}</h1>
-      <p class="muted">${[a.length && "Actor", d.length && "Director"].filter(Boolean).join(" · ")}</p>
+    const collab = (title, list, what) => list.length ? `<div><h2>${title}</h2><div class="pgrid">${list.map(([q, n]) => personCard(q, `${n} ${what} together`)).join("")}</div></div>` : "";
+    
+    return `<section class="person-hero">${avatar(id, true)}<div><span class="eyebrow">${[a.length && "Actor", d.length && "Director"].filter(Boolean).join(" · ")}</span>
+      <h1 class="display${x ? " dead" : ""}">${esc(p.n)}${x ? " †" : ""}</h1></div></section>
       ${x ? `<div class="memo">${x.born ? `Born ${fmtDate(x.born)}<br>` : ""}Died ${fmtDate(x.died)}${x.age != null ? `, aged ${x.age}` : ""}${x.cause ? `<br>Cause of death: ${esc(x.cause)}` : ""}${x.src ? `<br><small class="muted">Source: ${esc(x.src)}</small>` : ""}</div>` : ""}
       <div class="tiles">
         <div class="tile"><b>${st.films}</b><span>Films seen</span></div>
@@ -170,9 +199,9 @@ const pages = {
         <div class="tile"><b>${fmtDate(views[views.length - 1]?.d)}</b><span>Latest watched${views.length ? `: ${esc(F[views[views.length - 1].m].t)}` : ""}</span></div>
         ${relYears.length ? `<div class="tile"><b>${Math.min(...relYears)}–${Math.max(...relYears)}</b><span>Release years of films seen</span></div>` : ""}
       </div>
-      ${rated.length ? `<div class="cols"><div><h2>Highest rated</h2><table><tbody>${best.map(filmRow).join("")}</tbody></table></div>${worst.length ? `<div><h2>Lowest rated</h2><table><tbody>${worst.map(filmRow).join("")}</tbody></table></div>` : ""}</div>` : ""}
+      ${rated.length ? `<div class="cols"><div><h2>Highest rated</h2><div class="shelf small">${best.map(f => poster(f)).join("")}</div></div>${worst.length ? `<div><h2>Lowest rated</h2><div class="shelf small">${worst.map(f => poster(f)).join("")}</div></div>` : ""}</div>` : ""}
       <div class="cols"><div><h2>Viewings by year</h2>${bars(yrs, byYear, y => `<a href="#/diary/${y}">${y}</a>`)}</div>
-      <div><h2>Your ratings</h2>${bars(rs, byRating)}</div></div>
+      <div><h2>Your ratings</h2>${bars(rs, byRating, r => (r >= 1 ? Math.floor(r) : "") + (r % 1 ? "½" : "") + "★")}</div></div>
       <div class="cols">${collab("Directors worked with most", dirsOf, "films")}${collab("Most frequent co-stars", costars, "films")}${collab("Actors cast most often", actorsFor, "films")}</div>
       ${d.length ? `<h2>As director (${d.length})</h2>${table(filmCols, d, { sort: 1 })}` : ""}
       ${a.length ? `<h2>As actor (${a.length})</h2>${table([filmCols[0], filmCols[1], { t: "Role", v: r => role(r, id), h: r => `<span class="muted">${esc(role(r, id))}</span>` }, filmCols[3], filmCols[4]], a, { sort: 1 })}` : ""}`;
@@ -180,7 +209,7 @@ const pages = {
   deceased(tab) {
     tab ||= "actors";
     const tabs = [["actors", "Actors"], ["directors", "Directors"], ["100", "Aged 100+"], ["young", "Aged 30 and under"]];
-    const nav = `<div class="filters">${tabs.map(([k, l]) => k === tab ? `<b>${l}</b>` : `<a href="#/deceased/${k}">${l}</a>`).join(" · ")}</div>`;
+    const nav = `<div class="filters">${tabs.map(([k, l]) => k === tab ? `<b>${l}</b>` : `<a href="#/deceased/${k}">${l}</a>`).join("")}</div>`;
     const seen = r => new Set([...(ACT[r] || []), ...(DIR[r] || [])]).size;
     if (tab === "100" || tab === "young") {
       const ids = Object.keys(P).filter(p => P[p].x?.age != null && (tab === "100" ? P[p].x.age >= 100 : P[p].x.age <= 30) && (ACT[p] || DIR[p]));
@@ -231,7 +260,7 @@ const pages = {
 };
 function bars(labels, vals, lab = l => l) {
   const mx = Math.max(1, ...vals);
-  return `<div class="bars small">${vals.map(v => `<div style="height:${v / mx * 100}%"><span>${v || ""}</span></div>`).join("")}</div><div class="barlabels">${labels.map(l => `<span>${lab(l)}</span>`).join("")}</div>`;
+  return `<div class="bars">${vals.map(v => `<div style="height:${v / mx * 100}%"><span>${v || ""}</span></div>`).join("")}</div><div class="barlabels">${labels.map(l => `<span>${lab(l)}</span>`).join("")}</div>`;
 }
 function role(fid, pid) { return (F[fid].cast.find(c => c[0] === pid) || [])[1] || ""; }
 function notFound() { return `<h1>Not found</h1><p><a href="#/">Back home</a></p>`; }
