@@ -7,7 +7,11 @@ A static site built from `Movies_Top_20.xlsx`: diary, films, actors, directors, 
 ```
 pip install openpyxl
 python3 build.py path/to/Movies_Top_20.xlsx
-git add data/site.json && git commit -m "Refresh data" && git push
+TMDB_KEY_FILE=~/.secrets/tmdb_key python3 fetch_images.py   # only looks up new films; key file is never committed
+python3 build.py path/to/Movies_Top_20.xlsx                   # merge the new image paths
+git add data/ && git commit -m "Refresh data" && git push
 ```
 
 `build.py` rewrites `data/site.json`; the pages (`index.html`, `app.js`, `style.css`) read it in the browser. GitHub Pages serves the `main` branch root.
+
+Posters and photos come from TMDB (image paths only are stored in `data/images.json`). This product uses the TMDB API but is not endorsed or certified by TMDB.

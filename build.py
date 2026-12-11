@@ -148,6 +148,17 @@ for f in films.values():
     used.update(f["dir"]); used.update(c[0] for c in f["cast"])
 people = {k: v for k, v in people.items() if k in used}
 
+# TMDB image paths (fetched separately by fetch_images.py; no key stored)
+IMG = os.path.join(os.path.dirname(OUT), "images.json")
+if os.path.exists(IMG):
+    images = json.load(open(IMG, encoding="utf-8"))
+    for mid, v in images.get("films", {}).items():
+        if mid in films and v.get("p"):
+            films[mid]["img"] = v["p"]
+    for pid, path in images.get("people", {}).items():
+        if pid in people:
+            people[pid]["img"] = path
+
 site = {"built": dt.date.today().isoformat(), "films": films, "people": people, "diary": diary,
         "franchises": franchises, "remakes": remakes}
 with open(OUT, "w", encoding="utf-8") as fh:

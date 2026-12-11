@@ -155,3 +155,15 @@ table.diary th:nth-child(4),table.diary td:nth-child(4){width:110px}
 }
 main>h1{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:58px;letter-spacing:1px;line-height:1;margin:8px 0 6px}
 .p-title.long{font-size:18px}.poster.big .p-title.long{font-size:30px}
+
+/* Real TMDB images */
+.poster.real{padding:0;background:#111}
+.poster.real::before{display:none}
+.poster.real img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.poster.real .p-foot{position:relative;z-index:1;display:flex;flex-direction:column;padding:28px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.9))}
+.avatar.photo{overflow:hidden;background:#222}
+.avatar.photo img{width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.avatar.photo.gone img{filter:grayscale(1)}
+.film-hero.has-img{position:relative;overflow:hidden;isolation:isolate}
+.film-hero.has-img::before{content:"";position:absolute;inset:-40px;z-index:-1;background:var(--bg) center/cover;filter:blur(28px) brightness(.35) saturate(1.2)}
+.tmdb-credit{display:block;margin-top:6px;font-size:12px}
