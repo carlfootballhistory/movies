@@ -1,5 +1,5 @@
 "use strict";
-let S, F, P, DIARY, ACT = {}, DIR = {}, FILMSTATS = {}, FRAN_OF = {}, REM_OF = {};
+let OVERALL, YEARCOUNT = {}, S, F, P, DIARY, ACT = {}, DIR = {}, FILMSTATS = {}, FRAN_OF = {}, REM_OF = {};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -20,6 +20,8 @@ function index() {
     f.cast.forEach(([pid]) => (ACT[pid] ||= []).push(id));
     f.dir.forEach(pid => (DIR[pid] ||= []).push(id));
   }
+  const allR = DIARY.map(d => d.r).filter(r => r != null); OVERALL = avg(allR);
+  DIARY.forEach(d => { const y = d.d.slice(0, 4); YEARCOUNT[y] = (YEARCOUNT[y] || 0) + 1; });
   for (const [name, ids] of Object.entries(S.franchises)) ids.forEach(id => (FRAN_OF[id] ||= []).push(name));
   S.remakes.forEach(r => { (REM_OF[r.a] ||= []).push(r); (REM_OF[r.b] ||= []).push(r); });
 }
@@ -136,10 +138,42 @@ const pages = {
   person(id) {
     const p = P[id]; if (!p) return notFound();
     const a = ACT[id] || [], d = DIR[id] || [], all = [...new Set([...a, ...d])], st = personStats(all), x = p.x;
+    const views = all.flatMap(f => F[f].v.map(i => DIARY[i])).sort((u, v) => u.d.localeCompare(v.d));
+    const overall = OVERALL;
+    const diff = st.avg != null ? st.avg - overall : null;
+    const rw = views.filter(v => v.rw).length;
+    const rated = all.filter(f => FILMSTATS[f].avg != null).sort((u, v) => FILMSTATS[v].avg - FILMSTATS[u].avg || F[u].y - F[v].y);
+    const best = rated.slice(0, 3), worst = rated.length > 3 ? rated.slice(-3).reverse() : [];
+    const rank = (map) => { if (!map[id]) return null; const n = map[id].length; return 1 + Object.values(map).filter(l => l.length > n).length; };
+    const ra = rank(ACT), rd = rank(DIR);
+    const yrs = Object.keys(YEARCOUNT).sort(), byYear = yrs.map(y => views.filter(v => v.d.startsWith(y)).length);
+    const rs = [0.5,1,1.5,2,2.5,3,3.5,4,4.5,5], byRating = rs.map(r => views.filter(v => v.r === r).length);
+    const relYears = all.map(f => F[f].y).filter(Boolean);
+    // collaborators
+    const count = (ids) => { const c = {}; ids.forEach(i => { if (i !== id) c[i] = (c[i] || 0) + 1; }); return Object.entries(c).filter(e => e[1] > 1).sort((u, v) => v[1] - u[1] || P[u[0]].n.localeCompare(P[v[0]].n)).slice(0, 10); };
+    const dirsOf = count(a.flatMap(f => F[f].dir));
+    const costars = count(a.flatMap(f => F[f].cast.map(c => c[0])));
+    const actorsFor = count(d.flatMap(f => F[f].cast.map(c => c[0])));
+    const collab = (title, list, what) => list.length ? `<div><h2>${title}</h2><table><tbody>${list.map(([q, n]) => `<tr><td>${personLink(q)}</td><td class="n">${n} ${what}</td></tr>`).join("")}</tbody></table></div>` : "";
+    const filmRow = f => `<tr><td>${filmLink(f)}</td><td class="n">${stars(Math.round(FILMSTATS[f].avg * 2) / 2)}</td></tr>`;
     return `<h1${x ? ' class="dead"' : ""}>${esc(p.n)}${x ? " †" : ""}</h1>
       <p class="muted">${[a.length && "Actor", d.length && "Director"].filter(Boolean).join(" · ")}</p>
       ${x ? `<div class="memo">${x.born ? `Born ${fmtDate(x.born)}<br>` : ""}Died ${fmtDate(x.died)}${x.age != null ? `, aged ${x.age}` : ""}${x.src ? `<br><small class="muted">Source: ${esc(x.src)}</small>` : ""}</div>` : ""}
-      <div class="tiles"><div class="tile"><b>${st.films}</b><span>Films seen</span></div><div class="tile"><b>${st.views}</b><span>Diary entries</span></div><div class="tile"><b>${r2(st.avg)}</b><span>Average rating</span></div></div>
+      <div class="tiles">
+        <div class="tile"><b>${st.films}</b><span>Films seen</span></div>
+        <div class="tile"><b>${st.views}</b><span>Diary entries</span></div>
+        <div class="tile"><b>${rw}</b><span>Rewatches</span></div>
+        <div class="tile"><b>${r2(st.avg)}</b><span>Average rating${diff != null ? ` <span class="${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "+" : "−"}${Math.abs(diff).toFixed(2)}</span> vs your ${overall.toFixed(2)}` : ""}</span></div>
+        ${ra ? `<div class="tile"><b>#${ra}</b><span>Most-watched actors</span></div>` : ""}
+        ${rd ? `<div class="tile"><b>#${rd}</b><span>Most-watched directors</span></div>` : ""}
+        <div class="tile"><b>${fmtDate(views[0]?.d)}</b><span>First watched${views[0] ? `: ${esc(F[views[0].m].t)}` : ""}</span></div>
+        <div class="tile"><b>${fmtDate(views[views.length - 1]?.d)}</b><span>Latest watched${views.length ? `: ${esc(F[views[views.length - 1].m].t)}` : ""}</span></div>
+        ${relYears.length ? `<div class="tile"><b>${Math.min(...relYears)}–${Math.max(...relYears)}</b><span>Release years of films seen</span></div>` : ""}
+      </div>
+      ${rated.length ? `<div class="cols"><div><h2>Highest rated</h2><table><tbody>${best.map(filmRow).join("")}</tbody></table></div>${worst.length ? `<div><h2>Lowest rated</h2><table><tbody>${worst.map(filmRow).join("")}</tbody></table></div>` : ""}</div>` : ""}
+      <div class="cols"><div><h2>Viewings by year</h2>${bars(yrs, byYear, y => `<a href="#/diary/${y}">${y}</a>`)}</div>
+      <div><h2>Your ratings</h2>${bars(rs, byRating)}</div></div>
+      <div class="cols">${collab("Directors worked with most", dirsOf, "films")}${collab("Most frequent co-stars", costars, "films")}${collab("Actors cast most often", actorsFor, "films")}</div>
       ${d.length ? `<h2>As director (${d.length})</h2>${table(filmCols, d, { sort: 1 })}` : ""}
       ${a.length ? `<h2>As actor (${a.length})</h2>${table([filmCols[0], filmCols[1], { t: "Role", v: r => role(r, id), h: r => `<span class="muted">${esc(role(r, id))}</span>` }, filmCols[3], filmCols[4]], a, { sort: 1 })}` : ""}`;
   },
@@ -180,6 +214,10 @@ const pages = {
     ], S.remakes, { sort: 0 })}`;
   },
 };
+function bars(labels, vals, lab = l => l) {
+  const mx = Math.max(1, ...vals);
+  return `<div class="bars small">${vals.map(v => `<div style="height:${v / mx * 100}%"><span>${v || ""}</span></div>`).join("")}</div><div class="barlabels">${labels.map(l => `<span>${lab(l)}</span>`).join("")}</div>`;
+}
 function role(fid, pid) { return (F[fid].cast.find(c => c[0] === pid) || [])[1] || ""; }
 function notFound() { return `<h1>Not found</h1><p><a href="#/">Back home</a></p>`; }
 function peoplePage(title, map, label) {

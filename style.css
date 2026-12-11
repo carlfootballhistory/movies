@@ -39,3 +39,5 @@ table.diary{table-layout:fixed}
 table.diary th:nth-child(1),table.diary td:nth-child(1){width:130px;white-space:nowrap}
 table.diary th:nth-child(3),table.diary td:nth-child(3){width:30%}
 table.diary th:nth-child(4),table.diary td:nth-child(4){width:110px}
+.bars.small{height:90px;margin-top:22px}
+.tile .up{color:#6fd08c}.tile .down{color:#ff8a7a}
