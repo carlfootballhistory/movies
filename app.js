@@ -52,7 +52,7 @@ function table(cols, rows, opts = {}) {
     el.querySelector(".more").onclick = () => { shown += 500; draw(); };
     draw();
   });
-  return `<div id="${id}"><table><thead><tr>${cols.map(c => `<th class="${c.n ? "n" : ""}">${c.t}</th>`).join("")}</tr></thead><tbody></tbody></table><button class="more"></button></div>`;
+  return `<div id="${id}"><table class="${opts.cls || ""}"><thead><tr>${cols.map(c => `<th class="${c.n ? "n" : ""}">${c.t}</th>`).join("")}</tr></thead><tbody></tbody></table><button class="more"></button></div>`;
 }
 const filmCols = [
   { t: "Film", v: r => F[r].t.toLowerCase(), h: r => filmLink(r) },
@@ -113,7 +113,7 @@ const pages = {
         { t: "Film", v: i => F[DIARY[i].m]?.t.toLowerCase(), h: i => filmLink(DIARY[i].m) + (DIARY[i].rw ? '<span class="pill">rewatch</span>' : "") },
         { t: "Director", v: i => F[DIARY[i].m]?.dir.map(p => P[p]?.n).join(), h: i => (F[DIARY[i].m]?.dir || []).map(personLink).join(", ") },
         { t: "Rating", n: 1, v: i => DIARY[i].r, h: i => stars(DIARY[i].r) },
-      ], rows, { limit: 1000 })}`;
+      ], rows, { limit: 1000, cls: "diary" })}`;
   },
   films() {
     return `<h1>Films</h1><p class="muted">${Object.keys(F).length.toLocaleString()} films. Click a column to sort.</p>
@@ -173,11 +173,11 @@ const pages = {
   remakes() {
     return `<h1>Remakes, reboots & new adaptations</h1><p class="muted">${S.remakes.length} pairs where both versions were watched.</p>
     ${table([
-      { t: "Earlier", v: r => F[r.a].y, h: r => filmLink(r.a) + " " + stars(FILMSTATS[r.a].avg) },
-      { t: "Newer", v: r => F[r.b].y, h: r => filmLink(r.b) + " " + stars(FILMSTATS[r.b].avg) },
+      { t: "Earlier", v: r => F[r.a].t.toLowerCase(), h: r => filmLink(r.a) + " " + stars(FILMSTATS[r.a].avg) },
+      { t: "Newer", v: r => F[r.b].t.toLowerCase(), h: r => filmLink(r.b) + " " + stars(FILMSTATS[r.b].avg) },
       { t: "Type", v: r => r.rel, h: r => esc(r.rel) },
       { t: "Preferred", v: r => r.pref, h: r => esc(r.pref) },
-    ], S.remakes)}`;
+    ], S.remakes, { sort: 0 })}`;
   },
 };
 function role(fid, pid) { return (F[fid].cast.find(c => c[0] === pid) || [])[1] || ""; }
