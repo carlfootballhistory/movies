@@ -167,3 +167,17 @@ main>h1{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:58p
 .film-hero.has-img{position:relative;overflow:hidden;isolation:isolate}
 .film-hero.has-img::before{content:"";position:absolute;inset:-40px;z-index:-1;background:var(--bg) center/cover;filter:blur(28px) brightness(.35) saturate(1.2)}
 .tmdb-credit{display:block;margin-top:6px;font-size:12px}
+
+/* Franchise cards */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:10px}
+.fcard{display:flex;flex-direction:column;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;color:var(--text);transition:transform .15s,border-color .15s}
+.fcard:hover{transform:translateY(-3px);border-color:rgba(255,180,58,.45);color:var(--text)}
+.fstack{position:relative;height:150px;background:radial-gradient(circle at 30% 20%,rgba(255,180,58,.15),transparent 60%),#0e1116;overflow:hidden}
+.fstack span{position:absolute;top:14px;left:calc(16px + var(--i) * 56px);width:86px;height:128px;border-radius:7px;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.6);transform:rotate(calc((var(--i) - 1.5) * 3deg));border:1px solid rgba(255,255,255,.12)}
+.fstack img{width:100%;height:100%;object-fit:cover}
+.fstack em{display:flex;align-items:flex-end;height:100%;padding:6px;font-style:normal;font-family:"Bebas Neue",Impact,sans-serif;font-size:15px;line-height:1;color:#fff;background:linear-gradient(150deg,hsl(var(--h) 55% 35%),hsl(var(--h) 45% 12%))}
+.finfo{padding:12px 16px 14px;display:flex;flex-direction:column;gap:2px}
+.finfo b{font-size:16px}.finfo small{color:var(--muted);font-size:12px}
+.tile b a{color:var(--text)}.tile b a:hover{color:var(--accent)}
+.film-info .eyebrow a{color:var(--muted)}.film-info .eyebrow a:hover{color:#fff}
+.tile b:has(a){font-size:18px;line-height:1.25}
