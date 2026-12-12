@@ -70,9 +70,10 @@ OVERRIDES = {
     "M003596": "tv:285322", # Below
     "M003527": "tv:320472", # Kylie
     "M002105": "tv:197564", # Gazza
-    "M002273": None,        # Machete (Grindhouse fake trailer)
-    "M002276": None,        # Thanksgiving (Grindhouse fake trailer)
-    "M002277": None,        # Don't (Grindhouse fake trailer)
+    "M002273": 285923,      # Machete (Grindhouse fake trailer) -> Grindhouse poster
+    "M002276": 285923,      # Thanksgiving (Grindhouse fake trailer) -> Grindhouse poster
+    "M002277": 285923,      # Don't (Grindhouse fake trailer) -> Grindhouse poster
+    "M002275": 285923,      # Werewolf Women of the S.S. (Grindhouse fake trailer) -> Grindhouse poster
     "M001993": 765245,      # Swan Song (2021, Benjamin Cleary)
     "M002556": 794602,      # Swan Song (2021, Todd Stephens)
     "M003351": 1211472,     # September 5 (title became a date in the workbook)
