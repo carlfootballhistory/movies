@@ -11,13 +11,14 @@ const filmLink = id => { const f = F[id]; return f ? `<a href="#/film/${id}">${e
 const personLink = id => { const p = P[id]; if (!p) return esc(id); return `<a href="#/person/${id}"${p.x ? ' class="dead"' : ""}>${esc(p.n)}${p.x ? " †" : ""}</a>`; };
 const fran = encodeURIComponent;
 const TMDB = "https://image.tmdb.org/t/p/";
+const isrc = (p, size) => esc(p.startsWith("img/") ? p : TMDB + size + p);
 const hash = str => { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 const poster = (id, opts = {}) => {
   const f = F[id]; if (!f) return "";
   const h = hash(f.t + f.y) % 360, h2 = (h + 40 + hash(f.y) % 80) % 360;
   const r = opts.r !== undefined ? opts.r : FILMSTATS[id]?.avg;
   if (f.img) return `<a class="poster real${opts.big ? " big" : ""}" href="#/film/${id}" title="${esc(f.t)} (${esc(f.y)})">
-    <img loading="lazy" alt="${esc(f.t)} poster" src="${TMDB}${opts.big ? "w500" : "w342"}${esc(f.img)}">
+    <img loading="lazy" alt="${esc(f.t)} poster" src="${isrc(f.img, opts.big ? "w500" : "w342")}">
     ${opts.note || (r != null && !opts.big) ? `<span class="p-foot">${opts.note ? `<span class="p-note">${opts.note}</span>` : ""}${r != null && !opts.big ? `<span class="p-rating">${stars(Math.round(r * 2) / 2)}</span>` : ""}</span>` : ""}</a>`;
   return `<a class="poster${opts.big ? " big" : ""}" href="#/film/${id}" style="--h:${h};--h2:${h2}" title="${esc(f.t)} (${esc(f.y)})">
     <span class="p-year">${esc(f.y)}</span><span class="p-title${Math.max(...f.t.split(" ").map(w => w.length)) > 9 ? " long" : ""}">${esc(f.t)}</span>
@@ -153,7 +154,7 @@ const pages = {
     const f = F[id]; if (!f) return notFound();
     const st = FILMSTATS[id];
     const views = f.v.map(i => DIARY[i]);
-    return `<section class="film-hero${f.img ? " has-img" : ""}" style="--h:${hash(f.t + f.y) % 360}${f.img ? `;--bg:url('${TMDB}w780${esc(f.img)}')` : ""}">
+    return `<section class="film-hero${f.img ? " has-img" : ""}" style="--h:${hash(f.t + f.y) % 360}${f.img ? `;--bg:url('${isrc(f.img, "w780")}')` : ""}">
       ${poster(id, { big: true })}
       <div class="film-info"><span class="eyebrow">${esc(f.y)}${FRAN_OF[id] ? " · " + FRAN_OF[id].map(n => `<a href="#/franchise/${fran(n)}">${esc(n)}</a>`).join(", ") : ""}</span>
         <h1 class="display">${esc(f.t)}</h1>
@@ -258,7 +259,7 @@ const pages = {
       ${tile(`<a href="#/franchise/${fran(most)}">${esc(most)}</a>`, `Most viewings · ${fs(most).views}`, "🔁")}</div>
     <div class="filters">${Object.entries(labels).map(([k, l]) => k === sortKey ? `<b>${l}</b>` : `<a href="#/franchises/${k}">${l}</a>`).join("")}</div>
     <div class="fgrid">${sorted.map(n => { const f = fs(n), ids = S.franchises[n];
-      return `<a class="fcard" href="#/franchise/${fran(n)}"><div class="fstack">${ids.slice(0, 4).map((m, i) => `<span style="--i:${i}">${F[m].img ? `<img loading="lazy" alt="" src="${TMDB}w185${esc(F[m].img)}">` : `<em style="--h:${hash(F[m].t + F[m].y) % 360}">${esc(F[m].t)}</em>`}</span>`).join("")}</div>
+      return `<a class="fcard" href="#/franchise/${fran(n)}"><div class="fstack">${ids.slice(0, 4).map((m, i) => `<span style="--i:${i}">${F[m].img ? `<img loading="lazy" alt="" src="${isrc(F[m].img, "w185")}">` : `<em style="--h:${hash(F[m].t + F[m].y) % 360}">${esc(F[m].t)}</em>`}</span>`).join("")}</div>
         <div class="finfo"><b>${esc(n)}</b><small>${f.films} films · ${f.views} viewings · ${f.span}</small><span>${stars(f.avg != null ? Math.round(f.avg * 2) / 2 : null)} <small>${r2(f.avg)}</small></span></div></a>`; }).join("")}</div>`;
   },
   franchise(name) {
@@ -273,7 +274,7 @@ const pages = {
     const regulars = count(ids.flatMap(m => [...new Set(F[m].cast.map(c => c[0]))])).slice(0, 18);
     const deadCast = [...new Set(ids.flatMap(m => F[m].cast.map(c => c[0])))].filter(p => P[p]?.x);
     const yrs = Object.keys(YEARCOUNT).sort();
-    return `<section class="film-hero${lead ? " has-img" : ""}" style="--h:${hash(name) % 360}${lead ? `;--bg:url('${TMDB}w780${esc(F[lead].img)}')` : ""}">
+    return `<section class="film-hero${lead ? " has-img" : ""}" style="--h:${hash(name) % 360}${lead ? `;--bg:url('${isrc(F[lead].img, "w780")}')` : ""}">
       ${poster(first, { big: true })}
       <div class="film-info"><span class="eyebrow"><a href="#/franchises">Franchises</a> · ${f.films} films · ${f.span}</span>
         <h1 class="display">${esc(name)}</h1>
