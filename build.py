@@ -160,6 +160,13 @@ if os.path.exists(IMG):
     for pid, path in images.get("people", {}).items():
         if pid in people:
             people[pid]["img"] = path
+# Posters kept in the repo (titles TMDB does not have): img/posters/<Movie ID>.jpg
+PDIR = os.path.join(os.path.dirname(os.path.dirname(OUT)), "img", "posters")
+if os.path.isdir(PDIR):
+    for fn in os.listdir(PDIR):
+        mid = os.path.splitext(fn)[0]
+        if mid in films:
+            films[mid]["img"] = "img/posters/" + fn
 
 site = {"built": dt.date.today().isoformat(), "films": films, "people": people, "diary": diary,
         "franchises": franchises, "remakes": remakes}
