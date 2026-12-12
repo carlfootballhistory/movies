@@ -73,7 +73,29 @@ OVERRIDES = {
     "M002273": None,        # Machete (Grindhouse fake trailer)
     "M002276": None,        # Thanksgiving (Grindhouse fake trailer)
     "M002277": None,        # Don't (Grindhouse fake trailer)
+    "M001993": 765245,      # Swan Song (2021, Benjamin Cleary)
+    "M002556": 794602,      # Swan Song (2021, Todd Stephens)
+    "M003351": 1211472,     # September 5 (title became a date in the workbook)
+    "M003499": "tv:92621",  # A Very Brassic Christmas -> Brassic
 }
+
+BM = {}  # Black Mirror episode name -> (season poster, season air year)
+def black_mirror(ep):
+    if not BM:
+        sid = 42009
+        for se in (get(f"/tv/{sid}") or {}).get("seasons", []):
+            d = get(f"/tv/{sid}/season/{se['season_number']}") or {}
+            for e in d.get("episodes", []):
+                BM[norm(e["name"])] = (se.get("poster_path") or d.get("poster_path"), (d.get("air_date") or "")[:4])
+    return BM.get(norm(ep))
+
+def find_tv(title, year):
+    res = get("/search/tv", query=title) or {}
+    for m in res.get("results", []):
+        ry = (m.get("first_air_date") or "")[:4]
+        if norm(m.get("name")) == norm(title) and m.get("poster_path") and ry.isdigit() and year and abs(int(ry) - int(year)) <= 2:
+            return m
+    return None
 
 def do_film(item):
     mid, f = item
@@ -84,8 +106,17 @@ def do_film(item):
         det = get(f"/{kind}/{i}", append_to_response="credits")
         if det and kind == "tv": det["release_date"] = det.get("first_air_date")
         return mid, det, det
+    if f["t"].startswith("Black Mirror: "):
+        hit = black_mirror(f["t"][len("Black Mirror: "):])
+        if hit and hit[0]:
+            return mid, {"id": 42009, "poster_path": hit[0], "release_date": hit[1]}, None
     m = find_movie(f["t"], f["y"])
-    if not m: return mid, None, None
+    if not m:
+        tv = find_tv(f["t"], f["y"])
+        if not tv: return mid, None, None
+        det = get(f"/tv/{tv['id']}", append_to_response="credits")
+        if det: det["release_date"] = det.get("first_air_date")
+        return mid, det or tv, det
     det = get(f"/movie/{m['id']}", append_to_response="credits")
     return mid, m, det
 
