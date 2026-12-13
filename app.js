@@ -339,10 +339,10 @@ function afterRender(route) {
   }
 }
 function route() {
-  const [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
+  const [name, ...args] = location.hash.replace(/^#\/?/, "").split("/");
   const r = name || "home";
   const page = pages[r] || notFound;
-  $("#app").innerHTML = page(arg);
+  $("#app").innerHTML = page(...args);
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#/" + r));
   const h = $("#app h1"); document.title = (r === "home" ? "" : (h ? h.textContent + " · " : "")) + "Carl's Film Stats";
   afterRender(r);
