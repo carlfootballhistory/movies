@@ -201,3 +201,4 @@ h2 a{color:inherit}h2 a:hover{color:var(--accent)}
 .panel p.small{font-size:12px;margin:8px 0 0}
 .tile b small{font-size:13px;font-weight:500}
 .barlabels small{font-size:10px;letter-spacing:-.2px}
+.viewpick{margin:18px 0 4px}
