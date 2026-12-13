@@ -22,7 +22,8 @@ function statsNav(tab, min) {
 
 pages.stats = function (tab, minArg) {
   tab ||= "overview";
-  const body = { overview: statsOverview, directors: () => statsPeople("directors", +minArg || 3), actors: () => statsPeople("actors", +minArg || 5), films: statsFilms }[tab];
+  const people = (kind, dflt) => () => peopleViewNav(kind, minArg) + (minArg === "year" ? statsPeopleByYear(kind) : statsPeople(kind, +minArg || dflt));
+  const body = { overview: statsOverview, directors: people("directors", 3), actors: people("actors", 5), films: statsFilms }[tab];
   if (!body) return notFound();
   return `<h1>Stats</h1>${statsNav(tab)}${body()}`;
 };
@@ -199,4 +200,27 @@ function statsFilms() {
       ${panel("Longest wait between viewings", rankList(gaps.map(g => filmRow(g.id, `${(g.g / 365.25).toFixed(1)} yrs`, `${fmtDate(g.from)} → ${fmtDate(g.to)}`))))}
       ${panel("Oldest films watched", rankList(oldest.slice(0, 10).map(id => filmRow(id, F[id].y, `${views(id)}× watched · ${FILMSTATS[id].avg != null ? r2(FILMSTATS[id].avg) : "not rated"}`))))}
     </div>`;
+}
+
+function peopleViewNav(kind, arg) {
+  const yr = arg === "year";
+  return `<div class="filters viewpick">${yr ? `<a href="#/stats/${kind}">Overall</a><b>By year</b>` : `<b>Overall</b><a href="#/stats/${kind}/year">By year</a>`}</div>`;
+}
+
+// Most-watched actors or directors for each diary year: films seen that year, then viewings, then rating.
+function statsPeopleByYear(kind) {
+  const ys = Object.keys(YEARCOUNT).sort().reverse(), word = kind === "actors" ? "actor" : "director";
+  const blocks = ys.map(y => {
+    const c = {};
+    DIARY.forEach(d => { if (!d.d.startsWith(y)) return; const f = F[d.m];
+      const ppl = kind === "actors" ? [...new Set(f.cast.map(x => x[0]))] : f.dir;
+      ppl.forEach(p => { const e = c[p] ||= { films: new Set(), views: 0, r: [] }; e.films.add(d.m); e.views++; if (d.r != null) e.r.push(d.r); }); });
+    const rows = Object.entries(c).map(([p, e]) => ({ p, films: e.films.size, views: e.views, avg: avg(e.r) }))
+      .sort((a, b) => b.films - a.films || b.views - a.views || (b.avg ?? 0) - (a.avg ?? 0) || P[a.p].n.localeCompare(P[b.p].n)).slice(0, 10);
+    const top = rows[0];
+    return panel(`<a href="#/diary/${y}">${y}</a>`, rankList(rows.map(r => personRow(r.p, r.films, `${r.views} viewing${r.views > 1 ? "s" : ""} · avg ${r2(r.avg)}`))),
+      top ? `<span class="more-link">${YEARCOUNT[y]} films watched</span>` : "");
+  });
+  return `<p class="muted">Top 10 ${kind} for each year you've kept the diary, ranked by how many different films of theirs you watched that year (ties go to more viewings, then higher rating).</p>
+    <div class="cols years">${blocks.join("")}</div>`;
 }
