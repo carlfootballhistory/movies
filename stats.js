@@ -214,13 +214,15 @@ function statsPeopleByYear(kind) {
     const c = {};
     DIARY.forEach(d => { if (!d.d.startsWith(y)) return; const f = F[d.m];
       const ppl = kind === "actors" ? [...new Set(f.cast.map(x => x[0]))] : f.dir;
-      ppl.forEach(p => { const e = c[p] ||= { films: new Set(), views: 0, r: [] }; e.films.add(d.m); e.views++; if (d.r != null) e.r.push(d.r); }); });
-    const rows = Object.entries(c).map(([p, e]) => ({ p, films: e.films.size, views: e.views, avg: avg(e.r) }))
+      ppl.forEach(p => { const e = c[p] ||= { films: new Set(), views: 0, r: [], list: [] }; e.films.add(d.m); e.views++; e.list.push(d); if (d.r != null) e.r.push(d.r); }); });
+    const rows = Object.entries(c).map(([p, e]) => ({ p, films: e.films.size, views: e.views, avg: avg(e.r), list: e.list }))
       .sort((a, b) => b.films - a.films || b.views - a.views || (b.avg ?? 0) - (a.avg ?? 0) || P[a.p].n.localeCompare(P[b.p].n)).slice(0, 10);
     const top = rows[0];
-    return panel(`<a href="#/diary/${y}">${y}</a>`, rankList(rows.map(r => personRow(r.p, r.films, `${r.views} viewing${r.views > 1 ? "s" : ""} · avg ${r2(r.avg)}`))),
+    const list = `<ol class="ranklist expand">${rows.map((r, i) => `<li><details><summary><span class="rk">${i + 1}</span>${avatar(r.p)}<span class="rn">${personLink(r.p)}<small>${r.views} viewing${r.views > 1 ? "s" : ""} · avg ${r2(r.avg)}<u> · show films</u></small></span><span class="rv">${r.films}</span><span class="chev">▾</span></summary>
+      <ul class="yfilms">${r.list.map(v => `<li>${filmThumb(v.m)}<span>${filmLink(v.m)}<small>${fmtDate(v.d)}${v.rw ? " · rewatch" : ""}</small></span>${stars(v.r)}</li>`).join("")}</ul></details></li>`).join("")}</ol>`;
+    return panel(`<a href="#/diary/${y}">${y}</a>`, list,
       top ? `<span class="more-link">${YEARCOUNT[y]} films watched</span>` : "");
   });
-  return `<p class="muted">Top 10 ${kind} for each year you've kept the diary, ranked by how many different films of theirs you watched that year (ties go to more viewings, then higher rating).</p>
+  return `<p class="muted">Top 10 ${kind} for each year you've kept the diary, ranked by how many different films of theirs you watched that year (ties go to more viewings, then higher rating). Click a row to see the films; click a name for their page.</p>
     <div class="cols years">${blocks.join("")}</div>`;
 }

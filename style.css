@@ -202,3 +202,15 @@ h2 a{color:inherit}h2 a:hover{color:var(--accent)}
 .tile b small{font-size:13px;font-weight:500}
 .barlabels small{font-size:10px;letter-spacing:-.2px}
 .viewpick{margin:18px 0 4px}
+.ranklist.expand>li{display:block;padding:0}
+.ranklist.expand summary{display:flex;align-items:center;gap:12px;padding:7px 4px;cursor:pointer;list-style:none}
+.ranklist.expand summary::-webkit-details-marker{display:none}
+.ranklist.expand summary:hover{background:rgba(255,255,255,.03)}
+.ranklist.expand small u{text-decoration:none;color:var(--accent);opacity:.8}
+.ranklist.expand details[open] small u{display:none}
+.chev{color:var(--muted);font-size:12px;transition:transform .15s}
+details[open] .chev{transform:rotate(180deg)}
+.yfilms{list-style:none;margin:0 0 8px 34px;padding:4px 0 4px 12px;border-left:2px solid rgba(255,180,58,.35)}
+.yfilms li{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:13px}
+.yfilms li>span{flex:1;min-width:0}
+.yfilms small{display:block;color:var(--muted);font-size:11px}
