@@ -96,6 +96,49 @@ const peopleCols = (map, label) => [
   { t: "Avg rating", n: 1, v: r => personStats(map[r]).avg, h: r => r2(personStats(map[r]).avg) },
 ];
 
+// On this day: diary entries and In memoriam births/deaths that fall on a given month-day.
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const pad2 = n => String(n).padStart(2, "0");
+const todayMD = () => { const t = new Date(); return `${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; };
+const mdName = md => { const [m, d] = md.split("-"); return `${+d} ${MONTHS[m - 1]}`; };
+const shiftMD = (md, n) => { const [m, d] = md.split("-"); const t = new Date(2024, m - 1, +d + n); return `${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; };
+const validMD = md => /^\d\d-\d\d$/.test(md || "") && shiftMD(md, 0) === md;
+function onThisDay(md, full) {
+  const thisYear = new Date().getFullYear();
+  const seen = DIARY.filter(d => d.d.slice(5) === md).reverse();
+  const ago = y => { const n = thisYear - y; return n <= 0 ? "this year" : n === 1 ? "1 year ago" : `${n} years ago`; };
+  const known = p => ACT[p] || DIR[p];
+  const nFilms = p => new Set([...(ACT[p] || []), ...(DIR[p] || [])]).size;
+  const died = Object.keys(P).filter(p => P[p].x?.died?.slice(5) === md && known(p)).sort((a, b) => P[b].x.died.localeCompare(P[a].x.died));
+  const born = Object.keys(P).filter(p => P[p].x?.born?.slice(5) === md && known(p)).sort((a, b) => P[b].x.born.localeCompare(P[a].x.born));
+  const yrs = [...new Set(seen.map(d => d.d.slice(0, 4)))];
+  const nav = `<span class="otd-nav">
+      <a href="#/day/${shiftMD(md, -1)}" title="${mdName(shiftMD(md, -1))}">‹</a>
+      ${md !== todayMD() ? `<a href="#/day/${todayMD()}" class="otd-today">Today</a>` : ""}
+      <a href="#/day/${shiftMD(md, 1)}" title="${mdName(shiftMD(md, 1))}">›</a></span>`;
+  const head = full
+    ? `<span class="eyebrow">On this day</span><div class="otd-head"><h1 class="display otd-title">${mdName(md)}</h1>${nav}</div>`
+    : `<h2 class="section">On this day · ${mdName(md)} ${nav}<a class="more-link" href="#/day/${md}">More →</a></h2>`;
+  const summary = seen.length
+    ? `<p class="otd-sum">${seen.length} ${seen.length === 1 ? "film" : "films"} watched on ${mdName(md)} across ${yrs.length} ${yrs.length === 1 ? "year" : "years"} (${yrs.slice().reverse().join(", ")}).</p>`
+    : `<p class="muted">Nothing in the diary on ${mdName(md)} yet.</p>`;
+  const people = (list, kind) => list.length ? `<div class="panel memoriam"><h2>${kind} on this day</h2><div class="pgrid wide">${list.slice(0, full ? 999 : 6).map(p => {
+      const x = P[p].x, y = (kind === "Died" ? x.died : x.born).slice(0, 4);
+      const life = kind === "Died" ? `Died ${y}${x.age != null ? `, aged ${x.age}` : ""}` : `Born ${y}${x.died ? ` · died ${x.died.slice(0, 4)}` : ""}`;
+      return personCard(p, `${life} · ${nFilms(p)} ${nFilms(p) === 1 ? "film" : "films"} seen`); }).join("")}
+      ${!full && list.length > 6 ? `<p class="small"><a href="#/day/${md}">+ ${list.length - 6} more</a></p>` : ""}</div></div>` : "";
+  return `<section class="otd${full ? " full" : ""}">${head}${summary}
+    ${seen.length ? `<div class="shelf">${seen.map(d => poster(d.m, { r: d.r, note: `${d.d.slice(0, 4)} · ${ago(+d.d.slice(0, 4))}${d.rw ? " · rewatch" : ""}` })).join("")}</div>` : ""}
+    ${died.length || born.length ? `<div class="cols otd-people">${people(died, "Died")}${people(born, "Born")}</div>` : ""}
+    ${full && seen.length ? `<h2 class="section">Every viewing on ${mdName(md)}</h2>${table([
+      { t: "Date", v: d => d.d, h: d => fmtDate(d.d) },
+      { t: "Film", v: d => F[d.m].t.toLowerCase(), h: d => filmLink(d.m) },
+      { t: "Rating", n: 1, v: d => d.r, h: d => stars(d.r) },
+      { t: "Rewatch", v: d => d.rw, h: d => d.rw ? "🔁" : "" },
+      { t: "Director", v: d => F[d.m].dir.map(p => P[p]?.n || "").join(", "), h: d => F[d.m].dir.map(personLink).join(", ") },
+    ], seen, { sort: 0, desc: 1 })}` : ""}</section>`;
+}
+
 // Pages
 const pages = {
   home() {
@@ -120,6 +163,7 @@ const pages = {
         ${tile(ty.length.toLocaleString(), `Watched in ${thisYear}`, "📅")}
         ${tile(Object.keys(DIR).length.toLocaleString(), "Directors", "🎥")}
       </div></section>
+    ${onThisDay(todayMD())}
     <h2 class="section">Recently watched <a class="more-link" href="#/diary">Full diary →</a></h2>
     <div class="shelf">${recent.map(d => poster(d.m, { r: d.r, note: fmtDate(d.d) + (d.rw ? " · rewatch" : "") })).join("")}</div>
     <div class="cols">
@@ -300,6 +344,10 @@ const pages = {
       ${regulars.length ? `<div><h2>Series regulars</h2><div class="pgrid">${regulars.map(([p, n]) => personCard(p, `${n} of ${f.films} films`)).join("")}</div></div>` : ""}
     </div>
     <h2 class="section">All films</h2>${table([{ t: "#", n: 1, v: r => ids.indexOf(r), h: r => ids.indexOf(r) + 1 }, ...filmCols], ids, { sort: 0, desc: 0 })}`;
+  },
+  day(md) {
+    if (!validMD(md)) md = todayMD();
+    return onThisDay(md, true);
   },
   remakes() {
     return `<h1>Remakes, reboots & new adaptations</h1><p class="muted">${S.remakes.length} pairs where both versions were watched.</p>
