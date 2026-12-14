@@ -214,3 +214,9 @@ details[open] .chev{transform:rotate(180deg)}
 .yfilms li{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:13px}
 .yfilms li>span{flex:1;min-width:0}
 .yfilms small{display:block;color:var(--muted);font-size:11px}
+
+/* Back button */
+.backbtn{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;padding:7px 14px;border-radius:999px;cursor:pointer;
+  font:500 13px/1.2 Inter,system-ui,sans-serif;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line);transition:all .15s}
+.backbtn:hover{color:var(--text);border-color:var(--accent);background:rgba(255,180,58,.08)}
+.backbtn b{color:var(--text);font-weight:600;max-width:46ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

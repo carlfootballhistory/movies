@@ -62,8 +62,12 @@ function table(cols, rows, opts = {}) {
   const limit = opts.limit || 200;
   setTimeout(() => {
     const el = document.getElementById(id); if (!el) return;
+    el.dataset.tbl = "";
+    const all = [...$("#app").querySelectorAll("[data-tbl]")], saved = (NAV.tables || [])[all.indexOf(el)];
     let sortCol = opts.sort ?? null, dir = opts.desc ? -1 : 1, shown = limit;
+    if (saved && saved.n === rows.length) ({ sortCol, dir, shown } = saved);
     const draw = () => {
+      el._st = { sortCol, dir, shown, n: rows.length };
       let rs = rows.slice();
       if (sortCol != null) rs.sort((a, b) => { const x = cols[sortCol].v(a), y = cols[sortCol].v(b);
         return (x == null) - (y == null) || (x < y ? -1 : x > y ? 1 : 0) * dir; });
@@ -338,16 +342,59 @@ function afterRender(route) {
     $("#pf").oninput = draw; draw();
   }
 }
+// Back button: every page remembers its scroll, filters, table sorting and open rows,
+// keyed by its browser-history entry, so Back (or the browser's back) returns to exactly that spot.
+const NAV = { cur: null, tables: null };
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+const navStore = () => { try { return JSON.parse(sessionStorage.getItem("navstate") || "{}"); } catch (e) { return {}; } };
+function saveView() {
+  if (!NAV.cur) return;
+  const app = $("#app"), all = navStore();
+  all[NAV.cur] = {
+    y: window.scrollY,
+    inputs: [...app.querySelectorAll("input[id], select[id]")].map(i => [i.id, i.value]),
+    open: [...app.querySelectorAll("details")].map((d, i) => d.open ? i : -1).filter(i => i >= 0),
+    tables: [...app.querySelectorAll("[data-tbl]")].map(el => el._st || null),
+  };
+  const keys = Object.keys(all); keys.slice(0, Math.max(0, keys.length - 200)).forEach(k => delete all[k]);
+  try { sessionStorage.setItem("navstate", JSON.stringify(all)); } catch (e) {}
+}
+function backButton(st) {
+  if (st.depth > 0) return `<button class="backbtn" onclick="history.back()">← Back${st.from ? ` to <b>${esc(st.from)}</b>` : ""}</button>`;
+  return `<a class="backbtn" href="#/">← Home</a>`;
+}
 function route() {
+  saveView();
+  let st = history.state;
+  if (!st || !st.k) {
+    const prev = NAV.st;
+    st = { k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), depth: prev ? prev.depth + 1 : 0, from: prev ? NAV.title : "" };
+    history.replaceState(st, "");
+  }
+  NAV.st = st; NAV.cur = st.k;
+  const saved = navStore()[st.k];
+  NAV.tables = saved ? saved.tables : null;
   const [name, ...args] = location.hash.replace(/^#\/?/, "").split("/");
   const r = name || "home";
   const page = pages[r] || notFound;
   $("#app").innerHTML = page(...args);
+  const h = $("#app h1");
+  NAV.title = r === "home" ? "Home" : (h ? h.textContent.trim() : "previous page");
+  if (r !== "home" || st.depth > 0) $("#app").insertAdjacentHTML("afterbegin", backButton(st));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#/" + r));
-  const h = $("#app h1"); document.title = (r === "home" ? "" : (h ? h.textContent + " · " : "")) + "Carl's Film Stats";
+  document.title = (r === "home" ? "" : (h ? h.textContent + " · " : "")) + "Carl's Film Stats";
   afterRender(r);
-  window.scrollTo(0, 0);
+  if (saved) {
+    saved.inputs.forEach(([id, v]) => { const el = document.getElementById(id); if (el && el.value !== v) { el.value = v; el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input")); } });
+    const ds = $("#app").querySelectorAll("details"); saved.open.forEach(i => ds[i] && (ds[i].open = true));
+  }
+  const jump = y => window.scrollTo({ top: y, behavior: "instant" });
+  jump(0);
+  // Tables draw on a timer, so restore the scroll after they have drawn.
+  if (saved) setTimeout(() => { jump(saved.y); requestAnimationFrame(() => jump(saved.y)); NAV.tables = null; });
+  else NAV.tables = null;
 }
+window.addEventListener("pagehide", saveView);
 
 // Global search
 function setupSearch() {
