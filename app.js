@@ -194,7 +194,7 @@ const pages = {
   },
   films() {
     return `<h1>Films</h1><p class="muted">${Object.keys(F).length.toLocaleString()} films. Click a column to sort.</p>
-      <div class="filters"><input id="ff" placeholder="Filter by title…"> <select id="fy"><option value="">Any decade</option>${[...new Set(Object.values(F).map(f => Math.floor(f.y / 10) * 10))].sort().map(d => `<option>${d}</option>`).join("")}</select> <select id="fr"><option value="">Any rating</option><option value="none">Not rated (${Object.keys(F).filter(id => FILMSTATS[id].avg == null).length})</option>${RATINGS.slice().reverse().map(r => `<option value="${r}">${starLabel(r)}</option>`).join("")}</select> <span id="fc" class="muted small"></span></div><div id="fl"></div>`;
+      <div class="filters"><input id="ff" placeholder="Filter by title…"> <select id="fy"><option value="">Any decade</option>${[...new Set(Object.values(F).map(f => Math.floor(f.y / 10) * 10))].sort().map(d => `<option value="${d}">${d}s</option>`).join("")}</select> <select id="fyr" hidden><option value="">Any year</option></select> <select id="fr"><option value="">Any rating</option><option value="none">Not rated (${Object.keys(F).filter(id => FILMSTATS[id].avg == null).length})</option>${RATINGS.slice().reverse().map(r => `<option value="${r}">${starLabel(r)}</option>`).join("")}</select> <span id="fc" class="muted small"></span></div><div id="fl"></div>`;
   },
   actors() { return peoplePage("Actors", ACT, "Films"); },
   directors() { return peoplePage("Directors", DIR, "Films"); },
@@ -378,11 +378,17 @@ function peoplePage(title, map, label) {
 function afterRender(route) {
   if (route === "films") {
     const rated = (id, r) => { const a = FILMSTATS[id].avg; return !r || (r === "none" ? a == null : a != null && Math.round(a * 2) / 2 == r); };
-    const draw = () => { const q = $("#ff").value.toLowerCase(), dec = $("#fy").value, r = $("#fr").value;
-      const ids = Object.keys(F).filter(id => F[id].t.toLowerCase().includes(q) && (!dec || Math.floor(F[id].y / 10) * 10 == dec) && rated(id, r));
+    const draw = () => { const q = $("#ff").value.toLowerCase(), dec = $("#fy").value, yr = $("#fyr").value, r = $("#fr").value;
+      const ids = Object.keys(F).filter(id => F[id].t.toLowerCase().includes(q) && (!dec || Math.floor(F[id].y / 10) * 10 == dec) && (!yr || F[id].y == yr) && rated(id, r));
       $("#fc").textContent = q || dec || r ? `${ids.length.toLocaleString()} ${ids.length === 1 ? "film" : "films"} match` : "";
       $("#fl").innerHTML = table(filmCols, ids, { sort: 5, desc: 1 }); };
-    $("#ff").oninput = draw; $("#fy").onchange = draw; $("#fr").onchange = draw; draw();
+    // Year picker: once a decade is chosen, offer each year in it that has films (with counts).
+    const years = () => { const dec = $("#fy").value, sel = $("#fyr");
+      if (!dec) { sel.hidden = true; sel.innerHTML = '<option value="">Any year</option>'; return; }
+      const c = {}; Object.values(F).forEach(f => { if (Math.floor(f.y / 10) * 10 == dec) c[f.y] = (c[f.y] || 0) + 1; });
+      sel.innerHTML = `<option value="">Any year in the ${dec}s</option>` + Object.keys(c).sort().map(y => `<option value="${y}">${y} (${c[y]})</option>`).join("");
+      sel.hidden = false; };
+    $("#ff").oninput = draw; $("#fy").onchange = () => { years(); draw(); }; $("#fyr").onchange = draw; $("#fr").onchange = draw; draw();
   }
   if (route === "actors" || route === "directors") {
     const map = route === "actors" ? ACT : DIR;
