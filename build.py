@@ -37,6 +37,8 @@ films = {}
 for r in rows("Movie Registry"):
     if r[0] and str(r[0]).startswith("M"):
         films[r[0]] = {"t": str(r[1]), "y": r[2], "dir": [], "cast": [], "v": []}
+        if len(r) > 5 and r[5] == "Yes":
+            films[r[0]]["cin"] = 1  # Movie Registry "Seen in Cinema"
 
 # People
 people = {}
@@ -53,6 +55,8 @@ for i, r in enumerate(rows("Diary Data")):
     mid = ident[i][1] if i < len(ident) else None
     dirs = [p.strip() for p in str(ident[i][2] or "").split(";") if p.strip()] if i < len(ident) else []
     e = {"d": d(r[7]) or d(r[0]), "m": mid, "r": num(r[4]), "rw": 1 if r[5] == "Yes" else 0, "u": r[3]}
+    if "cinema" in str(r[6] or "").lower():
+        e["c"] = 1  # the cinema viewing itself (Diary Data tag)
     diary.append(e)
     if mid in films:
         f = films[mid]
