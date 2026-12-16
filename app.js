@@ -187,14 +187,14 @@ const pages = {
       <p class="muted">${rows.length} entries · average rating ${r2(avg(rated))} · ${rows.filter(i => DIARY[i].rw).length} rewatches</p>
       ${table([
         { t: "Date", v: i => DIARY[i].d, h: i => fmtDate(DIARY[i].d) },
-        { t: "Film", v: i => F[DIARY[i].m]?.t.toLowerCase(), h: i => filmLink(DIARY[i].m) + (DIARY[i].rw ? '<span class="pill">rewatch</span>' : "") },
+        { t: "Film", v: i => F[DIARY[i].m]?.t.toLowerCase(), h: i => filmLink(DIARY[i].m) + (DIARY[i].rw ? '<span class="pill">rewatch</span>' : "") + (DIARY[i].c ? '<span class="pill cin">🎟️ cinema</span>' : "") },
         { t: "Director", v: i => F[DIARY[i].m]?.dir.map(p => P[p]?.n).join(), h: i => (F[DIARY[i].m]?.dir || []).map(personLink).join(", ") },
         { t: "Rating", n: 1, v: i => DIARY[i].r, h: i => stars(DIARY[i].r) },
       ], rows, { limit: 1000, cls: "diary" })}`;
   },
   films() {
     return `<h1>Films</h1><p class="muted">${Object.keys(F).length.toLocaleString()} films. Click a column to sort.</p>
-      <div class="filters"><input id="ff" placeholder="Filter by title…"> <select id="fy"><option value="">Any decade</option>${[...new Set(Object.values(F).map(f => Math.floor(f.y / 10) * 10))].sort().map(d => `<option value="${d}">${d}s</option>`).join("")}</select> <select id="fyr" hidden><option value="">Any year</option></select> <select id="fr"><option value="">Any rating</option><option value="none">Not rated (${Object.keys(F).filter(id => FILMSTATS[id].avg == null).length})</option>${RATINGS.slice().reverse().map(r => `<option value="${r}">${starLabel(r)}</option>`).join("")}</select> <span id="fc" class="muted small"></span></div><div id="fl"></div>`;
+      <div class="filters"><input id="ff" placeholder="Filter by title…"> <select id="fy"><option value="">Any decade</option>${[...new Set(Object.values(F).map(f => Math.floor(f.y / 10) * 10))].sort().map(d => `<option value="${d}">${d}s</option>`).join("")}</select> <select id="fyr" hidden><option value="">Any year</option></select> <select id="fr"><option value="">Any rating</option><option value="none">Not rated (${Object.keys(F).filter(id => FILMSTATS[id].avg == null).length})</option>${RATINGS.slice().reverse().map(r => `<option value="${r}">${starLabel(r)}</option>`).join("")}</select> <select id="fcin"><option value="">Anywhere</option><option value="1">Seen at the cinema (${Object.values(F).filter(f => f.cin).length})</option></select> <span id="fc" class="muted small"></span></div><div id="fl"></div>`;
   },
   actors() { return peoplePage("Actors", ACT, "Films"); },
   directors() { return peoplePage("Directors", DIR, "Films"); },
@@ -206,6 +206,7 @@ const pages = {
       ${poster(id, { big: true })}
       <div class="film-info"><span class="eyebrow">${esc(f.y)}${FRAN_OF[id] ? " · " + FRAN_OF[id].map(n => `<a href="#/franchise/${fran(n)}">${esc(n)}</a>`).join(", ") : ""}</span>
         <h1 class="display">${esc(f.t)}</h1>
+        ${f.cin ? '<p><span class="pill cin big">🎟️ Seen at the cinema</span></p>' : ""}
         <p class="byline">Directed by ${f.dir.map(personLink).join(", ") || '<span class="muted">not credited</span>'}</p>
         <div class="bigstars">${stars(st.avg != null ? Math.round(st.avg * 2) / 2 : null)} <span class="muted">${st.avg != null ? `your rating${st.views > 1 ? " (average)" : ""}` : "not rated"}</span></div>
         <div class="tiles">${tile(st.views, "Times watched")}${tile(fmtDate(st.first), "First watched")}${tile(fmtDate(st.last), "Latest watch")}</div>
@@ -214,7 +215,8 @@ const pages = {
       </div></section>
       <div class="cols">
         <div class="panel"><h2>Cast</h2>${f.cast.length ? `<div class="castlist">${f.cast.map(([p, role]) => personCard(p, esc(role))).join("")}</div>` : '<p class="muted">No cast recorded yet.</p>'}</div>
-        <div class="panel"><h2>Your viewings</h2><table><tbody>${views.map(v => `<tr><td>${fmtDate(v.d)}</td><td>${stars(v.r)}</td><td>${v.rw ? '<span class="pill">rewatch</span>' : ""}</td></tr>`).join("")}</tbody></table>
+        <div class="panel"><h2>Your viewings</h2><table><tbody>${views.map(v => `<tr><td>${fmtDate(v.d)}</td><td>${stars(v.r)}</td><td>${v.rw ? '<span class="pill">rewatch</span>' : ""}${v.c ? '<span class="pill cin">🎟️ cinema</span>' : ""}</td></tr>`).join("")}</tbody></table>
+        ${f.cin && !views.some(v => v.c) ? '<p class="note">🎟️ Seen at the cinema before the diary began.</p>' : ""}
         ${FRAN_OF[id] ? FRAN_OF[id].map(n => `<h2><a href="#/franchise/${fran(n)}">${esc(n)} series</a><a class="more-link" href="#/franchise/${fran(n)}">Franchise page →</a></h2><div class="shelf small">${S.franchises[n].map(m => poster(m)).join("")}</div>`).join("") : ""}</div>
       </div>`;
   },
@@ -379,9 +381,9 @@ function peoplePage(title, map, label) {
 function afterRender(route) {
   if (route === "films") {
     const rated = (id, r) => { const a = FILMSTATS[id].avg; return !r || (r === "none" ? a == null : a != null && Math.round(a * 2) / 2 == r); };
-    const draw = () => { const q = $("#ff").value.toLowerCase(), dec = $("#fy").value, yr = $("#fyr").value, r = $("#fr").value;
-      const ids = Object.keys(F).filter(id => F[id].t.toLowerCase().includes(q) && (!dec || Math.floor(F[id].y / 10) * 10 == dec) && (!yr || F[id].y == yr) && rated(id, r));
-      $("#fc").textContent = q || dec || r ? `${ids.length.toLocaleString()} ${ids.length === 1 ? "film" : "films"} match` : "";
+    const draw = () => { const q = $("#ff").value.toLowerCase(), dec = $("#fy").value, yr = $("#fyr").value, r = $("#fr").value, cin = $("#fcin").value;
+      const ids = Object.keys(F).filter(id => F[id].t.toLowerCase().includes(q) && (!dec || Math.floor(F[id].y / 10) * 10 == dec) && (!yr || F[id].y == yr) && rated(id, r) && (!cin || F[id].cin));
+      $("#fc").textContent = q || dec || r || cin ? `${ids.length.toLocaleString()} ${ids.length === 1 ? "film" : "films"} match` : "";
       $("#fl").innerHTML = table(filmCols, ids, { sort: 5, desc: 1 }); };
     // Year picker: once a decade is chosen, offer each year in it that has films (with counts).
     const years = () => { const dec = $("#fy").value, sel = $("#fyr");
@@ -389,7 +391,7 @@ function afterRender(route) {
       const c = {}; Object.values(F).forEach(f => { if (Math.floor(f.y / 10) * 10 == dec) c[f.y] = (c[f.y] || 0) + 1; });
       sel.innerHTML = `<option value="">Any year in the ${dec}s</option>` + Object.keys(c).sort().map(y => `<option value="${y}">${y} (${c[y]})</option>`).join("");
       sel.hidden = false; };
-    $("#ff").oninput = draw; $("#fy").onchange = () => { years(); draw(); }; $("#fyr").onchange = draw; $("#fr").onchange = draw; draw();
+    $("#ff").oninput = draw; $("#fy").onchange = () => { years(); draw(); }; $("#fyr").onchange = draw; $("#fr").onchange = draw; $("#fcin").onchange = draw; draw();
   }
   if (route === "actors" || route === "directors") {
     const map = route === "actors" ? ACT : DIR;
