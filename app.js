@@ -290,7 +290,7 @@ const pages = {
       ], ids, { sort: 2, desc: 1 })}`;
   },
   franchises(sortKey) {
-    const noThe = n => n.replace(/^the\s+/i, "");
+    const noThe = n => n.replace(/^(the|a)\s+/i, "");
     sortKey ||= "films";
     const names = Object.keys(S.franchises), fs = n => franchiseStats(n);
     const sorters = { films: (a, b) => fs(b).films - fs(a).films || noThe(a).localeCompare(noThe(b)), rating: (a, b) => (fs(b).avg ?? -1) - (fs(a).avg ?? -1), views: (a, b) => fs(b).views - fs(a).views, az: (a, b) => noThe(a).localeCompare(noThe(b)) };
