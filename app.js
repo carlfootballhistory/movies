@@ -290,9 +290,10 @@ const pages = {
       ], ids, { sort: 2, desc: 1 })}`;
   },
   franchises(sortKey) {
+    const noThe = n => n.replace(/^the\s+/i, "");
     sortKey ||= "films";
     const names = Object.keys(S.franchises), fs = n => franchiseStats(n);
-    const sorters = { films: (a, b) => fs(b).films - fs(a).films || a.localeCompare(b), rating: (a, b) => (fs(b).avg ?? -1) - (fs(a).avg ?? -1), views: (a, b) => fs(b).views - fs(a).views, az: (a, b) => a.localeCompare(b) };
+    const sorters = { films: (a, b) => fs(b).films - fs(a).films || noThe(a).localeCompare(noThe(b)), rating: (a, b) => (fs(b).avg ?? -1) - (fs(a).avg ?? -1), views: (a, b) => fs(b).views - fs(a).views, az: (a, b) => noThe(a).localeCompare(noThe(b)) };
     const sorted = names.slice().sort(sorters[sortKey] || sorters.films);
     const allIds = [...new Set(names.flatMap(n => S.franchises[n]))];
     const rated = names.filter(n => fs(n).films >= 3 && fs(n).avg != null);
